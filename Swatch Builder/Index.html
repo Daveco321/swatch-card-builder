@@ -1,0 +1,3281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swatch Card Builder | HalfPrice</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+            line-height: 1.5;
+        }
+        #root { min-height: 100vh; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // ============================================
+        // CONSTANTS
+        // ============================================
+        const MAX_SWATCHES_PER_PAGE = 9;
+        const MAX_SECTIONS_PER_PAGE = 2;
+
+        // ============================================
+        // S3 CONFIGURATION
+        // ============================================
+        const S3_BASE_URL = 'https://nauticaslimfit.s3.us-east-2.amazonaws.com/ALL+INVENTORY+Photos/PHOTOS+INVENTORY';
+        
+        const BRAND_S3_FOLDERS = {
+            'AC': 'AMERICAN CREW',
+            'BE': 'BEN SHERMAN',
+            'CH': 'CHAPS',
+            'DK': 'DKNY',
+            'EB': 'EDDIE BAUER',
+            'GB': 'GEOFFREY BEENE',
+            'JN': 'JNY',
+            'LB': 'LUCKY BRAND',
+            'NA': 'NAUTICA',
+            'NM': 'NICOLE MILLER',
+            'RB': 'REEBOK',
+            'SH': 'SHAQ',
+            'TA': 'TAYON',
+            'US': 'US POLO',
+            'VC': 'VINCE CAMUTO',
+            'VD': 'Von Dutch',
+        };
+
+        const getS3ImageUrl = (brandCode, serial) => {
+            const folder = BRAND_S3_FOLDERS[brandCode];
+            if (!folder) return null;
+            return `${S3_BASE_URL}/${encodeURIComponent(folder)}/${brandCode}_${serial}.jpg`;
+        };
+
+        // ============================================
+        // BRAND LOGOS FROM S3 BUCKET
+        // ============================================
+        const S3_LOGO_BASE = 'https://nauticaslimfit.s3.us-east-2.amazonaws.com/ALL+INVENTORY+Photos/Brand+Logos';
+        const S3_STORE_LOGO_BASE = 'https://nauticaslimfit.s3.us-east-2.amazonaws.com/ALL+INVENTORY+Photos/Store+Logos';
+        
+        const BRAND_LOGOS = {
+            'NA': `${S3_LOGO_BASE}/NAUTICA+LOGO.png`,
+            'DK': `${S3_LOGO_BASE}/DKNY+logo.png`,
+            'EB': `${S3_LOGO_BASE}/Eddie+Bauer+Logo.png`,
+            'RB': `${S3_LOGO_BASE}/Reebok+Logo.jpg`,
+            'VC': `${S3_LOGO_BASE}/Vince+Camuto+Logo.jpg`,
+            'KL': `${S3_LOGO_BASE}/Karl+Lagerfeld+Logo.png`,
+            'BE': `${S3_LOGO_BASE}/Ben+Sherman+Logo.png`,
+            'US': `${S3_LOGO_BASE}/US+POLO+ASSN+Logo.png`,
+            'CH': `${S3_LOGO_BASE}/Chaps+Logo.png`,
+            'LB': `${S3_LOGO_BASE}/Lucky+Brand+Logo.jpg`,
+            'JN': `${S3_LOGO_BASE}/Jones+New+York+Logo.png`,
+            'GB': `${S3_LOGO_BASE}/Geoffrey+Beene+Logo.png`,
+            'NM': `${S3_LOGO_BASE}/Nicole+Miller+Logo.webp`,
+            'SH': `${S3_LOGO_BASE}/Shaq+Logo.png`,
+            'TA': `${S3_LOGO_BASE}/Tayion+logo.webp`,
+            'MS': `${S3_LOGO_BASE}/Michael+Strahan+Logo.avif`,
+            'VD': `${S3_LOGO_BASE}/Von+Dutch+Logo.webp`,
+        };
+
+        // ============================================
+        // CUSTOMER/STORE LOGOS FROM S3 BUCKET
+        // ============================================
+        const CUSTOMER_LOGOS = {
+            'HP': `${S3_STORE_LOGO_BASE}/HALF+PRICE+Logo.png`,
+            'AF': `${S3_STORE_LOGO_BASE}/AAFES+Logo.webp`,
+            'BK': `${S3_STORE_LOGO_BASE}/BELK+Logo.png`,
+            'BJ': `${S3_STORE_LOGO_BASE}/BJs+Logo.png`,
+            'BL': `${S3_STORE_LOGO_BASE}/Bloomingdales+Logo.png`,
+            'BO': `${S3_STORE_LOGO_BASE}/BOSCOV+Logo.png`,
+            'BU': `${S3_STORE_LOGO_BASE}/BURLINGTON+logo.png`,
+            'CC': `${S3_STORE_LOGO_BASE}/COSCTO+CANADA+Logo.png`,
+            'CU': `${S3_STORE_LOGO_BASE}/COSCTO+USA+Logo.png`,
+            'CM': `${S3_STORE_LOGO_BASE}/COSTCO+MEXICO+Logo.png`,
+            'CT': `${S3_STORE_LOGO_BASE}/COSTCO+TAIWAN+Logo.png`,
+            'FM': `${S3_STORE_LOGO_BASE}/FORMAN+MILLS+Logo.png`,
+            'HA': `${S3_STORE_LOGO_BASE}/HAMRICKS+Logo.webp`,
+            'JC': `${S3_STORE_LOGO_BASE}/JC+PENNY+Logo.png`,
+            'MB': `${S3_STORE_LOGO_BASE}/MACYS+BACKSTAGE+Logo.svg`,
+            'MC': `${S3_STORE_LOGO_BASE}/MACYS.COM+Logo.png`,
+            'MA': `${S3_STORE_LOGO_BASE}/MACYS+Logo.png`,
+            'MW': `${S3_STORE_LOGO_BASE}/MENS+WEARHOUSE+Logo.svg`,
+            'NO': `${S3_STORE_LOGO_BASE}/NORDSTROM+Logo.png`,
+            'RO': `${S3_STORE_LOGO_BASE}/ROSS+logo.png`,
+            'SK': `${S3_STORE_LOGO_BASE}/SAKS+logo.png`,
+            'TJ': `${S3_STORE_LOGO_BASE}/TJX+Logo.png`,
+            'VE': `${S3_STORE_LOGO_BASE}/VETERANS+Logo.gif`,
+            'WN': `${S3_STORE_LOGO_BASE}/WINNERS+logo.svg`,
+            'KH': `${S3_STORE_LOGO_BASE}/KOHLS+Logo.png`,
+            'WA': `${S3_STORE_LOGO_BASE}/WALMART(PEERLESS)+Logo.svg`,
+            'CE': `${S3_STORE_LOGO_BASE}/CHUCK+ENGLISH+logo.webp`,
+            'NC': `${S3_STORE_LOGO_BASE}/NAUTICA.COM+logo.jpg`,
+            'CY': `${S3_STORE_LOGO_BASE}/CENTURY+21+logo.png`,
+            'TK': `${S3_STORE_LOGO_BASE}/TKX+Logo.png`,
+            'TG': `${S3_STORE_LOGO_BASE}/TARGET+Logo.png`,
+            'WM': `${S3_STORE_LOGO_BASE}/WALMART+logo.svg`,
+            'AM': `${S3_STORE_LOGO_BASE}/AMAZON+Logo.jpeg`,
+            'SE': `${S3_STORE_LOGO_BASE}/SEARS+%26+KMART+Logo.png`,
+            'PH': `${S3_STORE_LOGO_BASE}/PETER+HARRIS+Logo.webp`,
+            'TM': `${S3_STORE_LOGO_BASE}/TJX+(with+size+UPC)+Logo.png`,
+            'VG': `${S3_STORE_LOGO_BASE}/VERSA+GROUP+(house+goods)+logo.jpg`,
+            'PS': `${S3_STORE_LOGO_BASE}/PRICE+SMART+Logo.png`,
+            'BF': `${S3_STORE_LOGO_BASE}/Beall's+Florida+Logo.webp`,
+            'BI': `${S3_STORE_LOGO_BASE}/Beall's+Inc(Outlet)+Logo.png`,
+            'PB': `${S3_STORE_LOGO_BASE}/Porta+Bella+Logo.png`,
+            'DD': `${S3_STORE_LOGO_BASE}/DD'S+Discount+Logo.webp`,
+            'ST': `${S3_STORE_LOGO_BASE}/Sierra+Trading+Logo.png`,
+            'TT': `${S3_STORE_LOGO_BASE}/TIKTOK+Logo.webp`,
+            'VW': `${S3_STORE_LOGO_BASE}/Big+Lots.Variety+Logo.png`,
+            'VP': `${S3_STORE_LOGO_BASE}/Versa+Group+(Purchase)+Logo.jpg`,
+            'PR': `${S3_STORE_LOGO_BASE}/PRATO+Logo.png`,
+            'BR': `${S3_STORE_LOGO_BASE}/BRANDS+for+LESS+Logo.png`,
+            'PM': `${S3_STORE_LOGO_BASE}/PROMODA+Logo.png`,
+            'CI': `${S3_STORE_LOGO_BASE}/CITI+TRENDS+Logo.webp`,
+            'CB': `${S3_STORE_LOGO_BASE}/Centric+Brands+Logo.jpg`,
+            'RM': `${S3_STORE_LOGO_BASE}/ROSS+(with+size+UPC)+Logo.png`,
+            'JT': `${S3_STORE_LOGO_BASE}/JC+PENNY+Logo.png`,
+        };
+
+        // ============================================
+        // STYLE RULES DATA
+        // ============================================
+        const CUSTOMERS = [
+            { name: "HALF PRICE", code: "HP" },
+            { name: "AAFES", code: "AF" },
+            { name: "BELK", code: "BK" },
+            { name: "BJS", code: "BJ" },
+            { name: "BLOOMINGDALE", code: "BL" },
+            { name: "BOSCOV", code: "BO" },
+            { name: "BURLINGTON", code: "BU" },
+            { name: "COSTCO CANADA", code: "CC" },
+            { name: "COSTCO USA", code: "CU" },
+            { name: "COSTCO MEXICO", code: "CM" },
+            { name: "COSTCO TAIWAN", code: "CT" },
+            { name: "FORMAN MILLS", code: "FM" },
+            { name: "HAMRICKS", code: "HA" },
+            { name: "JC PENNY", code: "JC" },
+            { name: "MACYS BACKSTAGE", code: "MB" },
+            { name: "MACYS.COM", code: "MC" },
+            { name: "MACYS", code: "MA" },
+            { name: "MENS WEARHOUSE", code: "MW" },
+            { name: "NORDSTROM", code: "NO" },
+            { name: "ROSS", code: "RO" },
+            { name: "SAKS", code: "SK" },
+            { name: "TJX", code: "TJ" },
+            { name: "VETERANS", code: "VE" },
+            { name: "WINNERS", code: "WN" },
+            { name: "KOHLS", code: "KH" },
+            { name: "WALMART (PEERLESS)", code: "WA" },
+            { name: "CHUCK ENGLISH", code: "CE" },
+            { name: "NAUTICA.COM", code: "NC" },
+            { name: "CENTURY 21", code: "CY" },
+            { name: "TKX", code: "TK" },
+            { name: "TARGET", code: "TG" },
+            { name: "WALMART", code: "WM" },
+            { name: "AMAZON", code: "AM" },
+            { name: "SEARS & KMART", code: "SE" },
+            { name: "PETER HARRIS", code: "PH" },
+            { name: "TJX (with size UPC)", code: "TM" },
+            { name: "VERSA GROUP (house goods)", code: "VG" },
+            { name: "PRICE SMART", code: "PS" },
+            { name: "Beall's Florida", code: "BF" },
+            { name: "Beall's Inc (Outlet)", code: "BI" },
+            { name: "Porta Bella", code: "PB" },
+            { name: "DD'S Discount", code: "DD" },
+            { name: "Sierra Trading", code: "ST" },
+            { name: "TIKTOK", code: "TT" },
+            { name: "Big Lots/Variety", code: "VW" },
+            { name: "Versa Group (Purchase)", code: "VP" },
+            { name: "PRATO", code: "PR" },
+            { name: "ME SALVE", code: "MS" },
+            { name: "BRANDS for LESS", code: "BR" },
+            { name: "PROMODA", code: "PM" },
+            { name: "CITI TRENDS", code: "CI" },
+            { name: "Centric Brands", code: "CB" },
+            { name: "ROSS (with size UPC)", code: "RM" },
+            { name: "JC PENNY (SHIRT-TIE set)", code: "JT" },
+        ];
+
+        const BRANDS = [
+            { name: "DKNY", code: "DK" },
+            { name: "LUCKY BRAND", code: "LB" },
+            { name: "CHAPS", code: "CH" },
+            { name: "EDDIE BAUER", code: "EB" },
+            { name: "NAUTICA", code: "NA" },
+            { name: "NINE WEST", code: "NW" },
+            { name: "JONES NEW YORK", code: "JN" },
+            { name: "GEOFFREY BEENE", code: "GB" },
+            { name: "SHAQ ONEAL", code: "SH" },
+            { name: "VERSA", code: "VS" },
+            { name: "US POLO", code: "US" },
+            { name: "AMERICAN CREW", code: "AC" },
+            { name: "BEN SHERMAN", code: "BE" },
+            { name: "TAYION", code: "TA" },
+            { name: "MICHAEL STRAHAN", code: "MS" },
+            { name: "BLACK LABEL", code: "BL" },
+            { name: "HENRI CHRISTIAN", code: "HC" },
+            { name: "DIVINE 9", code: "DN" },
+            { name: "MODERN PEOPLE", code: "MP" },
+            { name: "ZYLOS", code: "ZY" },
+            { name: "CHUCK ENGLISH", code: "CE" },
+            { name: "NICOLE MILLER", code: "NM" },
+            { name: "CHEROKEE", code: "CK" },
+            { name: "REEBOK", code: "RB" },
+            { name: "CHRISTIAN LACROIX", code: "CL" },
+            { name: "VINCE CAMUTO", code: "VC" },
+            { name: "VON DUTCH", code: "VD" },
+            { name: "ROBERT GRAHAM", code: "RG" },
+            { name: "KLP", code: "KL" },
+            { name: "CHAPS (SHIRT&TIE)", code: "CS" },
+        ];
+
+        const FABRICS = [
+            { name: "100% Cotton 80s 2 ply (Bloomingdale)", code: "CB" },
+            { name: "100% Cotton 50s 2 ply", code: "CF" },
+            { name: "100% Cotton - 60's Two Ply Poplin", code: "60" },
+            { name: "100% Cotton - OXFORD", code: "OC" },
+            { name: "100% Cotton - Yarn Dye", code: "CY" },
+            { name: "100% Cotton - Dobby", code: "CD" },
+            { name: "100% Cotton - Twill", code: "CW" },
+            { name: "100% Cotton - Jacquard", code: "CJ" },
+            { name: "100% Cotton", code: "CT" },
+            { name: "4 Way Stretch", code: "AW" },
+            { name: "Cataonic 95% POLYESTER / 5% SPANDEX", code: "CA" },
+            { name: "CVC Dobby's 60% POLYESTER / 40% COTTON", code: "TD" },
+            { name: "Chambray TC Stretch", code: "CH" },
+            { name: "Cooling Stretch", code: "CS" },
+            { name: "Cotton / Poly CVC", code: "CV" },
+            { name: "4 Way Stretch Dobby's 95% polyester / 5% Spandex", code: "DS" },
+            { name: "PINPOINT Oxford 65%/35% Poly/Cotton", code: "OX" },
+            { name: "100% Polyester - 150D", code: "PP" },
+            { name: "150D - Sateen 100% POLYESTER", code: "SA" },
+            { name: "100% Slab Linen", code: "LN" },
+            { name: "97% Cotton 3% Spandex", code: "ST" },
+            { name: "97% Cotton 3% Stretch Twill", code: "SW" },
+            { name: "Stretch Supershirt 95% Polyester / 5% Spandex", code: "SU" },
+            { name: "Traveler Stretch", code: "TR" },
+            { name: "4 Way Stretch Twill", code: "TW" },
+            { name: "TC Stretch (77% POLY / 20% COTTON / 3% SPANDEX)", code: "TS" },
+            { name: "4 Way Stretch (95%, 5%) Sateen", code: "WS" },
+            { name: "TC Poplin 65%/35% Poly/Cotton", code: "PC" },
+            { name: "97% Poly 3% Stretch - 150D STRETCH", code: "PT" },
+            { name: "71% Cotton / 27% Nylon / 2% Spandex", code: "CN" },
+            { name: "100% Linen", code: "LE" },
+            { name: "45% Cotton / 55% Linen", code: "LT" },
+            { name: "Yarn Dye 50% Microfiber 50% Polyester", code: "YD" },
+            { name: "77% Polyester 20% Cotton 3% Spandex", code: "YD (BS)" },
+        ];
+
+        const FITS = [
+            { name: "Shirt Long Sleeve Slim Fit", code: "SL", shortName: "Slim Fit" },
+            { name: "Shirt Long Sleeve Regular Fit", code: "RF", shortName: "Regular Fit" },
+            { name: "Shirt Long Sleeve Big & Tall", code: "BT", shortName: "Big & Tall" },
+            { name: "Shirt Long Sleeve Big", code: "BB", shortName: "Big" },
+            { name: "Shirt Long Sleeve Tall", code: "TT", shortName: "Tall" },
+            { name: "Shirt Long Sleeve Tailored Fit", code: "TF", shortName: "Tailored Fit" },
+            { name: "Shirt Long Sleeve Modern Fit", code: "MF", shortName: "Modern Fit" },
+            { name: "Shirt Short Sleeve Slim Fit", code: "SS", shortName: "Short Sleeve Slim" },
+            { name: "Shirt Short Sleeve Regular Fit", code: "SR", shortName: "Short Sleeve Regular" },
+            { name: "Shirt Short Sleeve Big", code: "SB", shortName: "Short Sleeve Big" },
+        ];
+
+        const PATTERNS = [
+            { name: "Solid", code: "S" },
+            { name: "Print", code: "P" },
+            { name: "Both Side Print, Solid Inside", code: "A" },
+            { name: "Solid Button Down", code: "B" },
+            { name: "Print Button Down", code: "D" },
+            { name: "Solid with Pocket", code: "C" },
+            { name: "Print with Pocket", code: "E" },
+            { name: "Yarn Dye", code: "Y" },
+            { name: "Solid / Cut Away Collar", code: "F" },
+            { name: "Print / Cut Away Collar", code: "G" },
+            { name: "Solid / Camp Collar", code: "J" },
+            { name: "Print / Camp Collar", code: "K" },
+            { name: "2 Pockets with Button Down Solid", code: "H" },
+            { name: "2 Pockets with Button Down Print", code: "L" },
+        ];
+
+        const MONTHS = [
+            { name: "January", code: "01" },
+            { name: "February", code: "02" },
+            { name: "March", code: "03" },
+            { name: "April", code: "04" },
+            { name: "May", code: "05" },
+            { name: "June", code: "06" },
+            { name: "July", code: "07" },
+            { name: "August", code: "08" },
+            { name: "September", code: "09" },
+            { name: "October", code: "10" },
+            { name: "November", code: "11" },
+            { name: "December", code: "12" },
+        ];
+
+        const currentYear = new Date().getFullYear();
+        const YEARS = Array.from({ length: 10 }, (_, i) => ({
+            name: String(currentYear + i),
+            code: String(currentYear + i)
+        }));
+
+        const SERIAL_OPTIONS = Array.from({ length: 999 }, (_, i) => ({
+            name: String(i + 1).padStart(3, '0'),
+            code: String(i + 1).padStart(3, '0')
+        }));
+
+        const getByCode = (arr, code) => arr.find(i => i.code === code);
+
+        // ============================================
+        // SEARCHABLE DROPDOWN COMPONENT
+        // ============================================
+        const SearchableSelect = ({ options, value, onChange, placeholder, labelKey = 'name', showPreview = false, brandCode = null }) => {
+            const [isOpen, setIsOpen] = useState(false);
+            const [search, setSearch] = useState('');
+            const inputRef = useRef(null);
+            const [previewUrl, setPreviewUrl] = useState(null);
+
+            const filtered = options.filter(opt =>
+                opt[labelKey].toLowerCase().includes(search.toLowerCase()) ||
+                opt.code.toLowerCase().includes(search.toLowerCase())
+            ).slice(0, 50);
+
+            const selected = options.find(opt => opt.code === value);
+
+            const handleOptionHover = (serial) => {
+                if (showPreview && brandCode) {
+                    setPreviewUrl(getS3ImageUrl(brandCode, serial));
+                }
+            };
+
+            const styles = {
+                container: { position: 'relative' },
+                display: {
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '10px 14px',
+                    border: `2px solid ${isOpen ? '#0f172a' : '#e2e8f0'}`,
+                    borderRadius: '8px',
+                    cursor: 'pointer',
+                    background: 'white',
+                    transition: 'all 0.2s',
+                    boxShadow: isOpen ? '0 0 0 3px rgba(15,23,42,0.1)' : 'none',
+                },
+                badge: {
+                    padding: '2px 6px',
+                    fontSize: '11px',
+                    fontFamily: 'Monaco, Consolas, monospace',
+                    fontWeight: 'bold',
+                    background: '#e2e8f0',
+                    borderRadius: '3px',
+                    marginRight: '8px',
+                },
+                placeholder: { color: '#94a3b8', fontSize: '14px' },
+                chevron: { fontSize: '10px', color: '#94a3b8', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' },
+                dropdown: {
+                    position: 'absolute',
+                    top: '100%',
+                    left: 0,
+                    right: 0,
+                    marginTop: '4px',
+                    background: 'white',
+                    border: '2px solid #0f172a',
+                    borderRadius: '8px',
+                    boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
+                    zIndex: 100,
+                    maxHeight: '280px',
+                    overflow: 'hidden',
+                },
+                searchInput: {
+                    width: '100%',
+                    padding: '10px 14px',
+                    border: 'none',
+                    borderBottom: '1px solid #e2e8f0',
+                    fontSize: '14px',
+                    outline: 'none',
+                },
+                optionsList: { maxHeight: '220px', overflowY: 'auto' },
+                option: (isSelected) => ({
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    padding: '10px 14px',
+                    cursor: 'pointer',
+                    fontSize: '13px',
+                    background: isSelected ? '#0f172a' : 'transparent',
+                    color: isSelected ? 'white' : '#1e293b',
+                    transition: 'background 0.15s',
+                }),
+                optionBadge: (isSelected) => ({
+                    padding: '2px 6px',
+                    fontSize: '10px',
+                    fontFamily: 'Monaco, Consolas, monospace',
+                    fontWeight: 'bold',
+                    background: isSelected ? 'rgba(255,255,255,0.2)' : '#e2e8f0',
+                    borderRadius: '3px',
+                }),
+                backdrop: { position: 'fixed', inset: 0, zIndex: 99 },
+                previewPopup: {
+                    position: 'absolute',
+                    left: '100%',
+                    top: 0,
+                    marginLeft: '10px',
+                    width: '150px',
+                    height: '150px',
+                    background: 'white',
+                    border: '2px solid #0f172a',
+                    borderRadius: '8px',
+                    overflow: 'hidden',
+                    boxShadow: '0 10px 40px rgba(0,0,0,0.2)',
+                    zIndex: 101,
+                },
+            };
+
+            return (
+                <div style={styles.container}>
+                    <div style={styles.display} onClick={() => { setIsOpen(!isOpen); setTimeout(() => inputRef.current?.focus(), 0); }}>
+                        {selected ? (
+                            <span style={{ display: 'flex', alignItems: 'center', fontSize: '14px' }}>
+                                <span style={styles.badge}>{selected.code}</span>
+                                {selected[labelKey]}
+                            </span>
+                        ) : (
+                            <span style={styles.placeholder}>{placeholder}</span>
+                        )}
+                        <span style={styles.chevron}>▼</span>
+                    </div>
+                    {isOpen && (
+                        <>
+                            <div style={styles.backdrop} onClick={() => { setIsOpen(false); setSearch(''); setPreviewUrl(null); }} />
+                            <div style={styles.dropdown}>
+                                <input
+                                    ref={inputRef}
+                                    type="text"
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    placeholder="Type to search..."
+                                    style={styles.searchInput}
+                                    onClick={(e) => e.stopPropagation()}
+                                />
+                                <div style={styles.optionsList}>
+                                    {filtered.map(opt => (
+                                        <div
+                                            key={opt.code}
+                                            style={styles.option(opt.code === value)}
+                                            onClick={() => { onChange(opt.code); setIsOpen(false); setSearch(''); setPreviewUrl(null); }}
+                                            onMouseEnter={(e) => { 
+                                                if (opt.code !== value) e.target.style.background = '#f1f5f9'; 
+                                                if (showPreview) handleOptionHover(opt.code);
+                                            }}
+                                            onMouseLeave={(e) => { 
+                                                if (opt.code !== value) e.target.style.background = 'transparent'; 
+                                                setPreviewUrl(null);
+                                            }}
+                                        >
+                                            <span style={styles.optionBadge(opt.code === value)}>{opt.code}</span>
+                                            <span>{opt[labelKey]}</span>
+                                        </div>
+                                    ))}
+                                    {filtered.length === 0 && (
+                                        <div style={{ padding: '20px', textAlign: 'center', color: '#94a3b8' }}>No results found</div>
+                                    )}
+                                </div>
+                                {previewUrl && (
+                                    <div style={styles.previewPopup}>
+                                        <img src={previewUrl} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                                            onError={(e) => { e.target.style.display = 'none'; }} />
+                                    </div>
+                                )}
+                            </div>
+                        </>
+                    )}
+                </div>
+            );
+        };
+
+        // ============================================
+        // MINI DELIVERY DATE PICKER FOR SECTION BARS
+        // ============================================
+        const MiniDeliveryPicker = ({ value, onChange }) => {
+            const [manualMode, setManualMode] = useState(false);
+            
+            const parseValue = () => {
+                const match = value.match(/^(\w+)?\s*(\d{4})\s*DELIVERY$/i);
+                if (match) {
+                    return { month: match[1] || '', year: match[2] };
+                }
+                return { month: '', year: String(currentYear) };
+            };
+            
+            const { month, year } = parseValue();
+            
+            const handleMonthChange = (m) => {
+                const monthName = MONTHS.find(mo => mo.code === m)?.name || '';
+                onChange(`${monthName ? monthName.toUpperCase() + ' ' : ''}${year} DELIVERY`);
+            };
+            
+            const handleYearChange = (y) => {
+                const monthName = month ? month.toUpperCase() + ' ' : '';
+                onChange(`${monthName}${y} DELIVERY`);
+            };
+
+            const styles = {
+                row: { display: 'flex', gap: '8px', alignItems: 'center' },
+                select: {
+                    padding: '6px 10px',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '4px',
+                    fontSize: '12px',
+                    flex: 1,
+                },
+                input: {
+                    padding: '6px 10px',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '4px',
+                    fontSize: '12px',
+                    width: '100%',
+                },
+                toggle: {
+                    fontSize: '10px',
+                    color: '#64748b',
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                },
+            };
+
+            return (
+                <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '10px', fontWeight: 600, color: '#64748b' }}>Delivery</span>
+                        <span style={styles.toggle} onClick={() => setManualMode(!manualMode)}>
+                            {manualMode ? 'Use Picker' : 'Manual'}
+                        </span>
+                    </div>
+                    {manualMode ? (
+                        <input
+                            type="text"
+                            style={styles.input}
+                            value={value}
+                            onChange={(e) => onChange(e.target.value.toUpperCase())}
+                            placeholder="e.g., SPRING 2026 DELIVERY"
+                        />
+                    ) : (
+                        <div style={styles.row}>
+                            <select
+                                style={styles.select}
+                                value={MONTHS.find(m => m.name.toUpperCase() === month.toUpperCase())?.code || ''}
+                                onChange={(e) => handleMonthChange(e.target.value)}
+                            >
+                                <option value="">Year Only</option>
+                                {MONTHS.map(m => <option key={m.code} value={m.code}>{m.name}</option>)}
+                            </select>
+                            <select
+                                style={styles.select}
+                                value={year}
+                                onChange={(e) => handleYearChange(e.target.value)}
+                            >
+                                {YEARS.map(y => <option key={y.code} value={y.code}>{y.name}</option>)}
+                            </select>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // ============================================
+        // DELIVERY DATE PICKER COMPONENT
+        // ============================================
+        const DeliveryDatePicker = ({ value, onChange }) => {
+            const [manualMode, setManualMode] = useState(false);
+            const [manualText, setManualText] = useState(value);
+            
+            const parseValue = () => {
+                const match = value.match(/^(\w+)?\s*(\d{4})\s*DELIVERY$/i);
+                if (match) {
+                    return { month: match[1] || '', year: match[2] };
+                }
+                return { month: '', year: String(currentYear) };
+            };
+            
+            const { month, year } = parseValue();
+            
+            const handleMonthChange = (m) => {
+                const monthName = MONTHS.find(mo => mo.code === m)?.name || '';
+                onChange(`${monthName ? monthName.toUpperCase() + ' ' : ''}${year} DELIVERY`);
+            };
+            
+            const handleYearChange = (y) => {
+                const monthName = month ? month.toUpperCase() + ' ' : '';
+                onChange(`${monthName}${y} DELIVERY`);
+            };
+            
+            const styles = {
+                container: {
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '8px',
+                    padding: '12px',
+                },
+                toggleRow: {
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    marginBottom: '12px',
+                    fontSize: '12px',
+                    color: '#64748b',
+                },
+                toggle: (isActive) => ({
+                    width: '36px',
+                    height: '20px',
+                    background: isActive ? '#0f172a' : '#cbd5e1',
+                    borderRadius: '10px',
+                    cursor: 'pointer',
+                    position: 'relative',
+                    transition: 'background 0.2s',
+                }),
+                toggleKnob: (isActive) => ({
+                    position: 'absolute',
+                    top: '2px',
+                    left: isActive ? '18px' : '2px',
+                    width: '16px',
+                    height: '16px',
+                    background: 'white',
+                    borderRadius: '50%',
+                    transition: 'left 0.2s',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                }),
+                row: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' },
+                label: { fontSize: '10px', fontWeight: 600, color: '#64748b', marginBottom: '4px' },
+                input: {
+                    width: '100%',
+                    padding: '10px 14px',
+                    border: '2px solid #e2e8f0',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none',
+                },
+                preview: {
+                    marginTop: '10px',
+                    padding: '8px',
+                    background: '#0f172a',
+                    color: 'white',
+                    borderRadius: '4px',
+                    textAlign: 'center',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    letterSpacing: '1px',
+                },
+            };
+            
+            return (
+                <div style={styles.container}>
+                    <div style={styles.toggleRow}>
+                        <div style={styles.toggle(manualMode)} onClick={() => setManualMode(!manualMode)}>
+                            <div style={styles.toggleKnob(manualMode)} />
+                        </div>
+                        <span>Manual entry</span>
+                    </div>
+                    
+                    {manualMode ? (
+                        <div>
+                            <div style={styles.label}>Custom Delivery Text</div>
+                            <input
+                                type="text"
+                                style={styles.input}
+                                value={manualText}
+                                onChange={(e) => {
+                                    setManualText(e.target.value.toUpperCase());
+                                    onChange(e.target.value.toUpperCase());
+                                }}
+                                placeholder="e.g., SPRING 2026 DELIVERY"
+                            />
+                        </div>
+                    ) : (
+                        <div style={styles.row}>
+                            <div>
+                                <div style={styles.label}>Month (Optional)</div>
+                                <select
+                                    style={styles.input}
+                                    value={MONTHS.find(m => m.name.toUpperCase() === month.toUpperCase())?.code || ''}
+                                    onChange={(e) => handleMonthChange(e.target.value)}
+                                >
+                                    <option value="">Year Only</option>
+                                    {MONTHS.map(m => (
+                                        <option key={m.code} value={m.code}>{m.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <div style={styles.label}>Year</div>
+                                <select
+                                    style={styles.input}
+                                    value={year}
+                                    onChange={(e) => handleYearChange(e.target.value)}
+                                >
+                                    {YEARS.map(y => (
+                                        <option key={y.code} value={y.code}>{y.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                    )}
+                    
+                    <div style={styles.preview}>{value}</div>
+                </div>
+            );
+        };
+
+        // ============================================
+        // SWATCH ITEM COMPONENT
+        // ============================================
+        const SwatchItem = ({ swatch, index, onUpdate, onRemove, onAddBarAfter, canAddBar }) => {
+            const fileRef = useRef(null);
+            const [editing, setEditing] = useState(false);
+            const [editingStyle, setEditingStyle] = useState(false);
+            const [colorName, setColorName] = useState(swatch.colorName || '');
+            const [styleNumber, setStyleNumber] = useState(swatch.styleNumber || '');
+            const [imageError, setImageError] = useState(false);
+
+            // Update local state when swatch prop changes (for auto-updates)
+            useEffect(() => {
+                if (!editingStyle) {
+                    setStyleNumber(swatch.styleNumber);
+                }
+            }, [swatch.styleNumber]);
+
+            useEffect(() => {
+                if (!editing) {
+                    setColorName(swatch.colorName || '');
+                }
+            }, [swatch.colorName]);
+
+            const handleFile = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => onUpdate(index, { ...swatch, customImage: ev.target.result });
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const handleStyleSave = () => {
+                onUpdate(index, { ...swatch, styleNumber, manuallyEdited: true });
+                setEditingStyle(false);
+            };
+
+            const s3ImageUrl = swatch.s3ImageUrl || getS3ImageUrl(swatch.brand, swatch.serial);
+
+            const styles = {
+                container: {
+                    background: swatch.manuallyEdited ? '#fefce8' : '#f8fafc',
+                    border: `1px solid ${swatch.manuallyEdited ? '#fbbf24' : '#e2e8f0'}`,
+                    borderRadius: '8px',
+                    padding: '12px',
+                    marginBottom: '10px',
+                },
+                header: {
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '10px',
+                },
+                styleNumber: {
+                    fontFamily: 'Monaco, Consolas, monospace',
+                    fontSize: '11px',
+                    fontWeight: 'bold',
+                    color: '#0f172a',
+                    cursor: 'pointer',
+                    padding: '2px 6px',
+                    background: '#e2e8f0',
+                    borderRadius: '4px',
+                },
+                styleInput: {
+                    fontFamily: 'Monaco, Consolas, monospace',
+                    fontSize: '11px',
+                    fontWeight: 'bold',
+                    padding: '4px 6px',
+                    border: '2px solid #0f172a',
+                    borderRadius: '4px',
+                    width: '120px',
+                },
+                iconBtn: {
+                    background: 'none',
+                    border: 'none',
+                    padding: '4px',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    opacity: 0.6,
+                },
+                imageBox: {
+                    aspectRatio: '1',
+                    background: 'white',
+                    border: '2px dashed #cbd5e1',
+                    borderRadius: '6px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    overflow: 'hidden',
+                    transition: 'all 0.2s',
+                    position: 'relative',
+                },
+                image: { width: '100%', height: '100%', objectFit: 'cover' },
+                placeholder: { textAlign: 'center', color: '#94a3b8', fontSize: '11px' },
+                colorLabel: {
+                    marginTop: '8px',
+                    textAlign: 'center',
+                    fontSize: '10px',
+                    fontWeight: '600',
+                    textTransform: 'uppercase',
+                    color: '#475569',
+                },
+                input: {
+                    width: '100%',
+                    padding: '6px',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '4px',
+                    fontSize: '11px',
+                    marginTop: '6px',
+                },
+                saveBtn: {
+                    width: '100%',
+                    marginTop: '6px',
+                    padding: '6px',
+                    background: '#0f172a',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
+                    fontSize: '11px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                },
+                s3Badge: {
+                    position: 'absolute',
+                    bottom: '4px',
+                    right: '4px',
+                    background: '#10b981',
+                    color: 'white',
+                    fontSize: '8px',
+                    padding: '2px 4px',
+                    borderRadius: '3px',
+                },
+                manualBadge: {
+                    fontSize: '8px',
+                    background: '#f59e0b',
+                    color: 'white',
+                    padding: '1px 4px',
+                    borderRadius: '3px',
+                    marginLeft: '4px',
+                },
+                addBarBtn: {
+                    marginTop: '8px',
+                    padding: '6px 10px',
+                    background: '#f59e0b',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
+                    fontSize: '10px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '4px',
+                },
+            };
+
+            return (
+                <div style={styles.container}>
+                    <div style={styles.header}>
+                        {editingStyle ? (
+                            <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                                <input
+                                    type="text"
+                                    value={styleNumber}
+                                    onChange={(e) => setStyleNumber(e.target.value.toUpperCase())}
+                                    style={styles.styleInput}
+                                    autoFocus
+                                />
+                                <button style={{ ...styles.iconBtn, opacity: 1 }} onClick={handleStyleSave}>✓</button>
+                                <button style={{ ...styles.iconBtn, opacity: 1 }} onClick={() => { setStyleNumber(swatch.styleNumber); setEditingStyle(false); }}>✕</button>
+                            </div>
+                        ) : (
+                            <span style={styles.styleNumber} onClick={() => setEditingStyle(true)} title="Click to edit style #">
+                                {swatch.styleNumber}
+                                {swatch.manuallyEdited && <span style={styles.manualBadge}>MANUAL</span>}
+                            </span>
+                        )}
+                        <div>
+                            <button style={styles.iconBtn} onClick={() => setEditing(!editing)} title="Edit color">✏️</button>
+                            <button style={styles.iconBtn} onClick={() => onRemove(index)} title="Remove">🗑️</button>
+                        </div>
+                    </div>
+                    <div style={styles.imageBox} onClick={() => fileRef.current?.click()}>
+                        {swatch.customImage ? (
+                            <img src={swatch.customImage} alt="" style={styles.image} />
+                        ) : s3ImageUrl && !imageError ? (
+                            <>
+                                <img 
+                                    src={s3ImageUrl} 
+                                    alt="" 
+                                    style={styles.image} 
+                                    onError={() => setImageError(true)}
+                                />
+                                <span style={styles.s3Badge}>S3</span>
+                            </>
+                        ) : (
+                            <div style={styles.placeholder}>
+                                <div style={{ fontSize: '20px', marginBottom: '2px' }}>📷</div>
+                                <div>Click to upload</div>
+                            </div>
+                        )}
+                        <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />
+                    </div>
+                    {editing ? (
+                        <div>
+                            <input
+                                type="text"
+                                value={colorName}
+                                onChange={(e) => setColorName(e.target.value.toUpperCase())}
+                                placeholder="COLOR NAME"
+                                style={styles.input}
+                            />
+                            <button style={styles.saveBtn} onClick={() => { onUpdate(index, { ...swatch, colorName }); setEditing(false); }}>
+                                Save
+                            </button>
+                        </div>
+                    ) : (
+                        <div style={styles.colorLabel}>{swatch.colorName || 'Click ✏️ for color'}</div>
+                    )}
+                    {canAddBar && (
+                        <button style={styles.addBarBtn} onClick={() => onAddBarAfter(index)}>
+                            ➕ Add Section Bar After
+                        </button>
+                    )}
+                </div>
+            );
+        };
+
+        // ============================================
+        // CUSTOMER LOGO COMPONENT (with upload)
+        // ============================================
+        const CustomerLogo = ({ customer, customLogo, onUpload, editable = false }) => {
+            const fileRef = useRef(null);
+            const logoUrl = customLogo || CUSTOMER_LOGOS[customer];
+            const customerInfo = getByCode(CUSTOMERS, customer);
+            
+            const handleFile = (e) => {
+                const file = e.target.files[0];
+                if (file && onUpload) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => onUpload('customer', ev.target.result);
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const containerStyle = {
+                maxHeight: '45px',
+                maxWidth: '150px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                cursor: editable ? 'pointer' : 'default',
+                position: 'relative',
+            };
+
+            const imgStyle = {
+                maxHeight: '45px',
+                maxWidth: '150px',
+                objectFit: 'contain',
+            };
+
+            const editBadge = editable ? (
+                <span style={{
+                    position: 'absolute',
+                    bottom: '-6px',
+                    right: '0',
+                    background: '#0f172a',
+                    color: 'white',
+                    fontSize: '8px',
+                    padding: '2px 4px',
+                    borderRadius: '3px',
+                }}>📷</span>
+            ) : null;
+
+            if (logoUrl) {
+                return (
+                    <div style={containerStyle} onClick={() => editable && fileRef.current?.click()}>
+                        <img 
+                            src={logoUrl} 
+                            alt={customerInfo?.name || customer} 
+                            style={imgStyle}
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                        />
+                        {editBadge}
+                        {editable && <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />}
+                    </div>
+                );
+            }
+            
+            return (
+                <div style={containerStyle} onClick={() => editable && fileRef.current?.click()}>
+                    <span style={{ 
+                        fontFamily: 'Montserrat, sans-serif', 
+                        fontSize: '16px', 
+                        fontWeight: 700, 
+                        color: '#0f172a' 
+                    }}>
+                        {customerInfo?.name || customer}
+                    </span>
+                    {editBadge}
+                    {editable && <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />}
+                </div>
+            );
+        };
+
+        // ============================================
+        // BRAND LOGO COMPONENT (with upload)
+        // ============================================
+        const BrandLogo = ({ brand, customLogo, onUpload, editable = false }) => {
+            const fileRef = useRef(null);
+            const logoUrl = customLogo || BRAND_LOGOS[brand];
+            const brandInfo = getByCode(BRANDS, brand);
+            
+            const handleFile = (e) => {
+                const file = e.target.files[0];
+                if (file && onUpload) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => onUpload('brand', ev.target.result);
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const containerStyle = {
+                maxHeight: '50px',
+                maxWidth: '150px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: editable ? 'pointer' : 'default',
+                position: 'relative',
+            };
+
+            const imgStyle = {
+                maxHeight: '50px',
+                maxWidth: '150px',
+                objectFit: 'contain',
+            };
+
+            const editBadge = editable ? (
+                <span style={{
+                    position: 'absolute',
+                    bottom: '-6px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    background: '#0f172a',
+                    color: 'white',
+                    fontSize: '8px',
+                    padding: '2px 4px',
+                    borderRadius: '3px',
+                }}>📷</span>
+            ) : null;
+            
+            if (logoUrl) {
+                return (
+                    <div style={containerStyle} onClick={() => editable && fileRef.current?.click()}>
+                        <img 
+                            src={logoUrl} 
+                            alt={brandInfo?.name || brand} 
+                            style={imgStyle}
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                        />
+                        {editBadge}
+                        {editable && <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />}
+                    </div>
+                );
+            }
+            
+            return (
+                <div style={containerStyle} onClick={() => editable && fileRef.current?.click()}>
+                    <span style={{ 
+                        fontFamily: 'Montserrat, sans-serif', 
+                        fontSize: '16px', 
+                        fontWeight: 700, 
+                        color: '#0f172a' 
+                    }}>
+                        {brandInfo?.name || brand}
+                    </span>
+                    {editBadge}
+                    {editable && <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />}
+                </div>
+            );
+        };
+
+        // ============================================
+        // SECTION BAR EDITOR MODAL
+        // ============================================
+        const SectionBarModal = ({ isOpen, onClose, onSave, initialDelivery, initialFabric, initialManualFabric, isNewPage }) => {
+            const [delivery, setDelivery] = useState(initialDelivery || '2026 DELIVERY');
+            const [fabric, setFabric] = useState(initialFabric || '');
+            const [manualFabric, setManualFabric] = useState(!!initialManualFabric);
+            const [manualFabricText, setManualFabricText] = useState(initialManualFabric || '');
+
+            // Reset state when modal opens
+            useEffect(() => {
+                if (isOpen) {
+                    setDelivery(initialDelivery || '2026 DELIVERY');
+                    setFabric(initialFabric || '');
+                    setManualFabric(!!initialManualFabric);
+                    setManualFabricText(initialManualFabric || '');
+                }
+            }, [isOpen, initialDelivery, initialFabric, initialManualFabric]);
+
+            if (!isOpen) return null;
+
+            const handleSave = () => {
+                const fabricValue = manualFabric ? '' : fabric;
+                const manualText = manualFabric ? manualFabricText : null;
+                onSave(delivery, fabricValue, manualText);
+                onClose();
+            };
+
+            const styles = {
+                backdrop: {
+                    position: 'fixed',
+                    inset: 0,
+                    background: 'rgba(0,0,0,0.5)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 1000,
+                },
+                modal: {
+                    background: 'white',
+                    borderRadius: '12px',
+                    padding: '24px',
+                    width: '400px',
+                    maxWidth: '90vw',
+                },
+                title: {
+                    fontSize: '16px',
+                    fontWeight: 700,
+                    marginBottom: '8px',
+                },
+                subtitle: {
+                    fontSize: '12px',
+                    color: '#64748b',
+                    marginBottom: '16px',
+                    padding: '8px 12px',
+                    background: '#fef3c7',
+                    borderRadius: '6px',
+                    border: '1px solid #fbbf24',
+                },
+                section: {
+                    marginBottom: '16px',
+                },
+                labelRow: {
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '6px',
+                },
+                label: {
+                    fontSize: '12px',
+                    fontWeight: 600,
+                },
+                toggle: {
+                    fontSize: '10px',
+                    color: '#64748b',
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                },
+                input: {
+                    width: '100%',
+                    padding: '10px 14px',
+                    border: '2px solid #e2e8f0',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none',
+                },
+                btnRow: {
+                    display: 'flex',
+                    gap: '10px',
+                    marginTop: '20px',
+                },
+                btn: (primary) => ({
+                    flex: 1,
+                    padding: '10px',
+                    border: 'none',
+                    borderRadius: '6px',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    background: primary ? '#0f172a' : '#e2e8f0',
+                    color: primary ? 'white' : '#475569',
+                }),
+            };
+
+            return (
+                <div style={styles.backdrop} onClick={isNewPage ? undefined : onClose}>
+                    <div style={styles.modal} onClick={e => e.stopPropagation()}>
+                        <div style={styles.title}>{isNewPage ? '📄 New Page - Configure Header Bar' : 'Add Section Bar'}</div>
+                        {isNewPage && (
+                            <div style={styles.subtitle}>
+                                ⚠️ Page limit reached! Configure the header bar for the new page. Values are pre-filled from the previous section.
+                            </div>
+                        )}
+                        
+                        <div style={styles.section}>
+                            <label style={styles.label}>Delivery</label>
+                            <MiniDeliveryPicker value={delivery} onChange={setDelivery} />
+                        </div>
+                        
+                        <div style={styles.section}>
+                            <div style={styles.labelRow}>
+                                <label style={styles.label}>Fabric</label>
+                                <span style={styles.toggle} onClick={() => setManualFabric(!manualFabric)}>
+                                    {manualFabric ? 'Use Dropdown' : 'Manual Entry'}
+                                </span>
+                            </div>
+                            {manualFabric ? (
+                                <input
+                                    type="text"
+                                    style={styles.input}
+                                    value={manualFabricText}
+                                    onChange={(e) => setManualFabricText(e.target.value)}
+                                    placeholder="e.g., 20% Cotton 35% Polyester..."
+                                />
+                            ) : (
+                                <SearchableSelect
+                                    options={FABRICS}
+                                    value={fabric}
+                                    onChange={setFabric}
+                                    placeholder="Select fabric..."
+                                />
+                            )}
+                        </div>
+                        
+                        <div style={styles.btnRow}>
+                            {!isNewPage && <button style={styles.btn(false)} onClick={onClose}>Cancel</button>}
+                            <button style={{ ...styles.btn(true), flex: isNewPage ? 'none' : 1, width: isNewPage ? '100%' : 'auto' }} onClick={handleSave}>
+                                {isNewPage ? 'Create New Page' : 'Add Section'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ============================================
+        // PAGE CARD PREVIEW COMPONENT
+        // ============================================
+        const PageCardPreview = ({ page, pageNum, totalPages, cardData, customLogos, onLogoUpload, editable = false }) => {
+            const styles = {
+                card: {
+                    background: 'white',
+                    borderRadius: '12px',
+                    boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+                    overflow: 'hidden',
+                    marginBottom: '20px',
+                },
+                pageIndicator: {
+                    background: '#f1f5f9',
+                    padding: '8px 16px',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    color: '#64748b',
+                    textAlign: 'center',
+                    borderBottom: '1px solid #e2e8f0',
+                },
+                cardHeader: { 
+                    padding: '12px 20px 8px 20px', 
+                },
+                topRow: { 
+                    display: 'flex', 
+                    justifyContent: 'space-between', 
+                    alignItems: 'center',
+                    marginBottom: '8px',
+                },
+                poRef: { 
+                    fontSize: '11px', 
+                    fontWeight: 700, 
+                    color: '#dc2626',
+                },
+                brandRow: {
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    padding: '8px 0',
+                },
+                brandLogoContainer: {
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-start',
+                    cursor: editable ? 'pointer' : 'default',
+                    position: 'relative',
+                },
+                customerLogoContainer: {
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    cursor: editable ? 'pointer' : 'default',
+                    position: 'relative',
+                },
+                sectionBar: {
+                    background: '#1e3a5f',
+                    color: 'white',
+                    textAlign: 'center',
+                    padding: '12px',
+                    fontFamily: 'Montserrat, sans-serif',
+                    fontSize: '15px',
+                    fontWeight: 700,
+                    letterSpacing: '2px',
+                },
+                fabricLabel: {
+                    textAlign: 'center',
+                    padding: '10px',
+                    fontFamily: 'Montserrat, sans-serif',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    fontStyle: 'italic',
+                    color: '#0f172a',
+                    borderBottom: '1px solid #e2e8f0',
+                },
+                swatchGrid: { 
+                    display: 'grid', 
+                    gridTemplateColumns: 'repeat(3, 1fr)', 
+                    gap: '12px',
+                    padding: '16px',
+                },
+                previewSwatch: { textAlign: 'center' },
+                previewStyleNum: {
+                    display: 'inline-block',
+                    padding: '4px 8px',
+                    border: '2px solid #0f172a',
+                    fontFamily: 'Monaco, Consolas, monospace',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    marginBottom: '6px',
+                },
+                previewImage: {
+                    aspectRatio: '1',
+                    background: '#f1f5f9',
+                    border: '1px solid #e2e8f0',
+                    marginBottom: '6px',
+                    overflow: 'hidden',
+                },
+                previewColorName: { fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: '#475569' },
+                cardFooter: {
+                    background: '#f1f5f9',
+                    padding: '10px',
+                    textAlign: 'center',
+                    fontSize: '9px',
+                    color: '#64748b',
+                },
+                emptyState: {
+                    padding: '40px',
+                    textAlign: 'center',
+                    color: '#94a3b8',
+                    fontSize: '13px',
+                },
+            };
+
+            // Brand logo for header (centered)
+            const HeaderBrandLogo = ({ brand, customLogo, onUpload, editable, customBrandName }) => {
+                const fileRef = useRef(null);
+                const logoUrl = customLogo || BRAND_LOGOS[brand];
+                const brandInfo = getByCode(BRANDS, brand);
+                
+                const handleFile = (e) => {
+                    const file = e.target.files[0];
+                    if (file && onUpload) {
+                        const reader = new FileReader();
+                        reader.onload = (ev) => onUpload('brand', ev.target.result);
+                        reader.readAsDataURL(file);
+                    }
+                };
+
+                const imgStyle = {
+                    maxHeight: '60px',
+                    maxWidth: '200px',
+                    objectFit: 'contain',
+                };
+
+                const editBadge = editable ? (
+                    <span style={{
+                        position: 'absolute',
+                        bottom: '-4px',
+                        right: '-4px',
+                        background: '#0f172a',
+                        color: 'white',
+                        fontSize: '7px',
+                        padding: '1px 3px',
+                        borderRadius: '2px',
+                    }}>📷</span>
+                ) : null;
+                
+                if (logoUrl) {
+                    return (
+                        <div style={styles.brandLogoContainer} onClick={() => editable && fileRef.current?.click()}>
+                            <img 
+                                src={logoUrl} 
+                                alt={customBrandName || brandInfo?.name || brand} 
+                                style={imgStyle}
+                                onError={(e) => { e.target.style.display = 'none'; }}
+                            />
+                            {editBadge}
+                            {editable && <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />}
+                        </div>
+                    );
+                }
+                
+                return (
+                    <div style={styles.brandLogoContainer} onClick={() => editable && fileRef.current?.click()}>
+                        <span style={{ 
+                            fontFamily: 'Montserrat, sans-serif', 
+                            fontSize: '24px', 
+                            fontWeight: 700, 
+                            color: '#0f172a' 
+                        }}>
+                            {customBrandName || brandInfo?.name || brand}
+                        </span>
+                        {editBadge}
+                        {editable && <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />}
+                    </div>
+                );
+            };
+
+            // Customer logo for header (right side)
+            const HeaderCustomerLogo = ({ customer, customLogo, onUpload, editable, customCustomerName }) => {
+                const fileRef = useRef(null);
+                const logoUrl = customLogo || CUSTOMER_LOGOS[customer];
+                const customerInfo = getByCode(CUSTOMERS, customer);
+                
+                const handleFile = (e) => {
+                    const file = e.target.files[0];
+                    if (file && onUpload) {
+                        const reader = new FileReader();
+                        reader.onload = (ev) => onUpload('customer', ev.target.result);
+                        reader.readAsDataURL(file);
+                    }
+                };
+
+                const imgStyle = {
+                    maxHeight: '45px',
+                    maxWidth: '150px',
+                    objectFit: 'contain',
+                };
+
+                const editBadge = editable ? (
+                    <span style={{
+                        position: 'absolute',
+                        bottom: '-4px',
+                        right: '0',
+                        background: '#0f172a',
+                        color: 'white',
+                        fontSize: '7px',
+                        padding: '1px 3px',
+                        borderRadius: '2px',
+                    }}>📷</span>
+                ) : null;
+
+                if (logoUrl) {
+                    return (
+                        <div style={styles.customerLogoContainer} onClick={() => editable && fileRef.current?.click()}>
+                            <img 
+                                src={logoUrl} 
+                                alt={customCustomerName || customerInfo?.name || customer} 
+                                style={imgStyle}
+                                onError={(e) => { e.target.style.display = 'none'; }}
+                            />
+                            {editBadge}
+                            {editable && <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />}
+                        </div>
+                    );
+                }
+                
+                return (
+                    <div style={styles.customerLogoContainer} onClick={() => editable && fileRef.current?.click()}>
+                        <span style={{ 
+                            fontFamily: 'Montserrat, sans-serif', 
+                            fontSize: '14px', 
+                            fontWeight: 700, 
+                            color: '#0f172a' 
+                        }}>
+                            {customCustomerName || customerInfo?.name || customer}
+                        </span>
+                        {editBadge}
+                        {editable && <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />}
+                    </div>
+                );
+            };
+
+            return (
+                <div style={styles.card}>
+                    {totalPages > 1 && (
+                        <div style={styles.pageIndicator}>
+                            Page {pageNum} of {totalPages}
+                        </div>
+                    )}
+                    
+                    {/* Card Header - Compact: PO on top, Brand left + Customer right */}
+                    <div style={styles.cardHeader}>
+                        {cardData.poRef && (
+                            <div style={{ ...styles.poRef, marginBottom: '8px' }}>PO REF#: {cardData.poRef}</div>
+                        )}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            {(cardData.brand || cardData.customBrand) ? (
+                                <HeaderBrandLogo 
+                                    brand={cardData.customBrand || cardData.brand}
+                                    customLogo={customLogos?.brand}
+                                    onUpload={onLogoUpload}
+                                    editable={editable}
+                                    customBrandName={cardData.customBrandName}
+                                />
+                            ) : <div />}
+                            {(cardData.customer || cardData.customCustomer) ? (
+                                <HeaderCustomerLogo 
+                                    customer={cardData.customCustomer || cardData.customer} 
+                                    customLogo={customLogos?.customer}
+                                    onUpload={onLogoUpload}
+                                    editable={editable}
+                                    customCustomerName={cardData.customCustomerName}
+                                />
+                            ) : <div />}
+                        </div>
+                    </div>
+
+                    {/* Sections */}
+                    {page.sections.map((section, sIdx) => {
+                        const fabricInfo = getByCode(FABRICS, section.fabric);
+                        const fabricDisplay = section.manualFabricText || fabricInfo?.name || 'Select Fabric';
+                        
+                        // Calculate how many swatches we can show in this section
+                        // based on the 9-per-page limit
+                        let swatchesShownSoFar = 0;
+                        for (let i = 0; i < sIdx; i++) {
+                            swatchesShownSoFar += page.sections[i].swatches.length;
+                        }
+                        const spotsRemaining = Math.max(0, MAX_SWATCHES_PER_PAGE - swatchesShownSoFar);
+                        const swatchesToShow = section.swatches.slice(0, spotsRemaining);
+                        
+                        return (
+                            <div key={sIdx}>
+                                <div style={styles.sectionBar}>{section.deliveryText}</div>
+                                <div style={styles.fabricLabel}>{fabricDisplay}</div>
+                                
+                                {swatchesToShow.length > 0 ? (
+                                    <div style={styles.swatchGrid}>
+                                        {swatchesToShow.map((s, i) => {
+                                            const imgUrl = s.customImage || s.s3ImageUrl;
+                                            return (
+                                                <div key={i} style={styles.previewSwatch}>
+                                                    <div style={styles.previewStyleNum}>{s.styleNumber}</div>
+                                                    <div style={styles.previewImage}>
+                                                        {imgUrl ? (
+                                                            <img 
+                                                                src={imgUrl} 
+                                                                alt="" 
+                                                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                                onError={(e) => { e.target.style.display = 'none'; }}
+                                                            />
+                                                        ) : (
+                                                            <div style={{
+                                                                width: '100%',
+                                                                height: '100%',
+                                                                background: 'repeating-linear-gradient(45deg, #f1f5f9, #f1f5f9 10px, #e2e8f0 10px, #e2e8f0 20px)'
+                                                            }} />
+                                                        )}
+                                                    </div>
+                                                    <div style={styles.previewColorName}>{s.colorName || 'COLOR NAME'}</div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    <div style={styles.emptyState}>No swatches in this section</div>
+                                )}
+                            </div>
+                        );
+                    })}
+
+                    {/* Footer */}
+                    <div style={styles.cardFooter}>
+                        320 West 37th Street, 3rd floor, New York, NY 10018 | Tel 212-697-1660
+                    </div>
+                </div>
+            );
+        };
+
+        // ============================================
+        // MAIN APP COMPONENT
+        // ============================================
+        function App() {
+            const [step, setStep] = useState(1);
+            const [cardData, setCardData] = useState({
+                poRef: '',
+                customer: '',
+                brand: '',
+                fabric: '',
+                serial: '001',
+                fit: 'SL',
+                pattern: 'S',
+                deliveryText: '2026 DELIVERY',
+                customSerial: '',
+                customFit: '',
+                customPattern: '',
+                customBrand: '',
+                customFabric: '',
+                customCustomer: '',
+                customCustomerName: '',
+            });
+            
+            // Custom uploaded logos
+            const [customLogos, setCustomLogos] = useState({
+                customer: null,
+                brand: null,
+            });
+            
+            const handleLogoUpload = (type, dataUrl) => {
+                setCustomLogos(prev => ({ ...prev, [type]: dataUrl }));
+            };
+            
+            // Pages structure: each page has sections, each section has swatches
+            const [pages, setPages] = useState([
+                {
+                    sections: [
+                        { deliveryText: '2026 DELIVERY', fabric: '', swatches: [] }
+                    ]
+                }
+            ]);
+            
+            const [manualMode, setManualMode] = useState(false);
+            const [manualStyle, setManualStyle] = useState('');
+            const [manualColor, setManualColor] = useState('');
+            const [showSectionModal, setShowSectionModal] = useState(false);
+            const [addBarAfterIndex, setAddBarAfterIndex] = useState(null);
+            const [pendingSwatchForNewPage, setPendingSwatchForNewPage] = useState(null);
+            const [newPageModalMode, setNewPageModalMode] = useState(false);
+            const [isAddingSwatch, setIsAddingSwatch] = useState(false); // Prevent rapid clicks
+            const [isExporting, setIsExporting] = useState(false); // Excel export loading state
+            
+            // Custom entry mode toggles (separate from values so empty string doesn't switch back)
+            const [useCustomCustomer, setUseCustomCustomer] = useState(false);
+            const [useCustomBrand, setUseCustomBrand] = useState(false);
+            const [useCustomFabric, setUseCustomFabric] = useState(false);
+
+            // Track previous brand/customer/fabric for auto-updating swatches
+            const [prevCardData, setPrevCardData] = useState({ customer: '', brand: '', fabric: '' });
+
+            // Function to rebuild style number with new codes
+            const rebuildStyleNumber = (oldStyleNum, oldCustomer, oldBrand, oldFabric, newCustomer, newBrand, newFabric) => {
+                // Style format: CC BB FF SSS FI P (Customer Brand Fabric Serial Fit Pattern)
+                // Positions: 0-1 Customer, 2-3 Brand, 4-5 Fabric, 6-8 Serial, 9-10 Fit, 11 Pattern
+                if (oldStyleNum.length !== 12) return oldStyleNum; // Don't modify if not standard format
+                
+                let newStyle = oldStyleNum;
+                
+                // Replace customer code (positions 0-1)
+                if (oldCustomer && newCustomer && oldStyleNum.substring(0, 2) === oldCustomer) {
+                    newStyle = newCustomer + newStyle.substring(2);
+                }
+                
+                // Replace brand code (positions 2-3)
+                if (oldBrand && newBrand && newStyle.substring(2, 4) === oldBrand) {
+                    newStyle = newStyle.substring(0, 2) + newBrand + newStyle.substring(4);
+                }
+                
+                // Replace fabric code (positions 4-5)
+                if (oldFabric && newFabric && newStyle.substring(4, 6) === oldFabric) {
+                    newStyle = newStyle.substring(0, 4) + newFabric + newStyle.substring(6);
+                }
+                
+                return newStyle;
+            };
+
+            // Auto-update swatches when brand/customer/fabric changes
+            const updateSwatchesWithNewCodes = (oldData, newData) => {
+                if (pages[0].sections[0].swatches.length === 0) return; // No swatches to update
+                
+                const hasChanges = 
+                    (oldData.customer && newData.customer && oldData.customer !== newData.customer) ||
+                    (oldData.brand && newData.brand && oldData.brand !== newData.brand) ||
+                    (oldData.fabric && newData.fabric && oldData.fabric !== newData.fabric);
+                
+                if (!hasChanges) return;
+                
+                const newPages = pages.map(page => ({
+                    ...page,
+                    sections: page.sections.map(section => ({
+                        ...section,
+                        swatches: section.swatches.map(swatch => {
+                            if (swatch.manuallyEdited) return swatch; // Don't update manually edited swatches
+                            
+                            const newStyleNumber = rebuildStyleNumber(
+                                swatch.styleNumber,
+                                oldData.customer, oldData.brand, oldData.fabric,
+                                newData.customer, newData.brand, newData.fabric
+                            );
+                            
+                            // Update S3 URL if brand changed
+                            const newS3Url = newData.brand ? getS3ImageUrl(newData.brand, swatch.serial) : swatch.s3ImageUrl;
+                            
+                            return {
+                                ...swatch,
+                                styleNumber: newStyleNumber,
+                                brand: newData.brand || swatch.brand,
+                                s3ImageUrl: newS3Url,
+                            };
+                        })
+                    }))
+                }));
+                
+                setPages(newPages);
+            };
+
+            // Handler for card data changes that should trigger swatch updates
+            const handleCardDataChange = (newData) => {
+                const oldData = { customer: cardData.customer, brand: cardData.brand, fabric: cardData.fabric };
+                setCardData(newData);
+                
+                // Clear custom logo if customer/brand changed
+                if (oldData.customer !== newData.customer) {
+                    setCustomLogos(prev => ({ ...prev, customer: null }));
+                }
+                if (oldData.brand !== newData.brand) {
+                    setCustomLogos(prev => ({ ...prev, brand: null }));
+                }
+                
+                // Check if customer, brand, or fabric changed
+                if (oldData.customer !== newData.customer || oldData.brand !== newData.brand || oldData.fabric !== newData.fabric) {
+                    updateSwatchesWithNewCodes(oldData, newData);
+                }
+            };
+
+            // Calculate totals
+            const getTotalSwatches = () => {
+                return pages.reduce((total, page) => 
+                    total + page.sections.reduce((sTotal, section) => sTotal + section.swatches.length, 0), 0);
+            };
+
+            const getCurrentPageSwatchCount = (pageIdx) => {
+                if (!pages[pageIdx]) return 0;
+                return pages[pageIdx].sections.reduce((total, section) => total + section.swatches.length, 0);
+            };
+
+            const getCurrentPage = () => pages.length - 1;
+            const getCurrentSection = () => pages[getCurrentPage()].sections.length - 1;
+
+            // Check if can add bar on current page
+            const canAddBarOnCurrentPage = () => {
+                const currentPage = pages[getCurrentPage()];
+                return currentPage.sections.length < MAX_SECTIONS_PER_PAGE;
+            };
+
+            // Check if current page is full (9 swatches max)
+            const isCurrentPageFull = () => {
+                const count = getCurrentPageSwatchCount(getCurrentPage());
+                return count >= MAX_SWATCHES_PER_PAGE;
+            };
+            
+            // Get remaining spots on current page
+            const getRemainingSpots = () => {
+                const count = getCurrentPageSwatchCount(getCurrentPage());
+                return Math.max(0, MAX_SWATCHES_PER_PAGE - count);
+            };
+
+            // Get last section's delivery text
+            const getLastSectionDelivery = () => {
+                const currentPageIdx = getCurrentPage();
+                const lastSection = pages[currentPageIdx].sections[pages[currentPageIdx].sections.length - 1];
+                return lastSection?.deliveryText || cardData.deliveryText;
+            };
+
+            // Get last section's fabric code
+            const getLastSectionFabric = () => {
+                const currentPageIdx = getCurrentPage();
+                const lastSection = pages[currentPageIdx].sections[pages[currentPageIdx].sections.length - 1];
+                return lastSection?.fabric || cardData.fabric;
+            };
+
+            // Get last section's manual fabric text
+            const getLastSectionManualFabric = () => {
+                const currentPageIdx = getCurrentPage();
+                const lastSection = pages[currentPageIdx].sections[pages[currentPageIdx].sections.length - 1];
+                return lastSection?.manualFabricText || null;
+            };
+
+            const buildStyle = () => {
+                const serial = cardData.customSerial || cardData.serial;
+                const fit = cardData.customFit || cardData.fit;
+                const pattern = cardData.customPattern || cardData.pattern;
+                const brand = cardData.customBrand || cardData.brand;
+                const fabric = cardData.customFabric || cardData.fabric;
+                const customer = cardData.customCustomer || cardData.customer;
+                return `${customer}${brand}${fabric}${serial}${fit}${pattern}`;
+            };
+
+            // Update first section when delivery/fabric changes in wizard
+            useEffect(() => {
+                if (pages[0].sections[0].swatches.length === 0) {
+                    const newPages = [...pages];
+                    newPages[0].sections[0].deliveryText = cardData.deliveryText;
+                    newPages[0].sections[0].fabric = cardData.customFabric || cardData.fabric;
+                    newPages[0].sections[0].manualFabricText = cardData.customFabricName || null;
+                    setPages(newPages);
+                }
+            }, [cardData.deliveryText, cardData.fabric, cardData.customFabric, cardData.customFabricName]);
+
+            const addSwatch = () => {
+                // Prevent rapid clicks
+                if (isAddingSwatch) return;
+                
+                const styleNumber = manualMode ? manualStyle : buildStyle();
+                if (!styleNumber) return;
+                
+                setIsAddingSwatch(true);
+                
+                const serialForS3 = cardData.customSerial || cardData.serial;
+                const brandForS3 = cardData.customBrand || cardData.brand;
+                const s3ImageUrl = !manualMode ? getS3ImageUrl(brandForS3, serialForS3) : null;
+                
+                const newSwatch = { 
+                    styleNumber, 
+                    colorName: manualColor, 
+                    customImage: null,
+                    brand: brandForS3,
+                    serial: serialForS3,
+                    s3ImageUrl,
+                };
+
+                // Use functional update to get latest state
+                setPages(prevPages => {
+                    const currentPageIdx = prevPages.length - 1;
+                    const currentCount = prevPages[currentPageIdx].sections.reduce((t, s) => t + s.swatches.length, 0);
+                    
+                    // Check if current page is full (already has 9 swatches)
+                    if (currentCount >= MAX_SWATCHES_PER_PAGE) {
+                        // Store the pending swatch and show modal for new page configuration
+                        setPendingSwatchForNewPage(newSwatch);
+                        setNewPageModalMode(true);
+                        setShowSectionModal(true);
+                        setIsAddingSwatch(false);
+                        return prevPages; // Don't modify pages
+                    }
+
+                    // Add to current page's last section - deep clone
+                    const newPages = JSON.parse(JSON.stringify(prevPages));
+                    const targetPageIdx = newPages.length - 1;
+                    const targetSectionIdx = newPages[targetPageIdx].sections.length - 1;
+
+                    newPages[targetPageIdx].sections[targetSectionIdx].swatches.push(newSwatch);
+                    
+                    // Increment serial after successful add
+                    if (!manualMode) {
+                        if (cardData.customSerial) {
+                            const numMatch = cardData.customSerial.match(/^(\d+)$/);
+                            if (numMatch) {
+                                const nextSerial = String(parseInt(numMatch[1]) + 1).padStart(numMatch[1].length, '0');
+                                setCardData(prev => ({ ...prev, customSerial: nextSerial }));
+                            }
+                        } else {
+                            const nextSerial = String(parseInt(cardData.serial) + 1).padStart(3, '0');
+                            setCardData(prev => ({ ...prev, serial: nextSerial }));
+                        }
+                    }
+                    setManualStyle('');
+                    setManualColor('');
+                    
+                    // Re-enable adding after a short delay
+                    setTimeout(() => setIsAddingSwatch(false), 100);
+                    
+                    return newPages;
+                });
+            };
+
+            // Handle new page creation from modal
+            const handleNewPageSave = (deliveryText, fabric, manualFabricText = null) => {
+                if (!pendingSwatchForNewPage) return;
+
+                const newPages = JSON.parse(JSON.stringify(pages));
+                
+                // Create new page with the configured section
+                newPages.push({
+                    sections: [
+                        { 
+                            deliveryText, 
+                            fabric, 
+                            manualFabricText,
+                            swatches: [pendingSwatchForNewPage] 
+                        }
+                    ]
+                });
+                
+                setPages(newPages);
+                setPendingSwatchForNewPage(null);
+                setNewPageModalMode(false);
+                setIsAddingSwatch(false); // Reset adding state
+                
+                if (!manualMode) {
+                    // Increment serial - handle both dropdown and custom serial
+                    if (cardData.customSerial) {
+                        const numMatch = cardData.customSerial.match(/^(\d+)$/);
+                        if (numMatch) {
+                            const nextSerial = String(parseInt(numMatch[1]) + 1).padStart(numMatch[1].length, '0');
+                            setCardData({ ...cardData, customSerial: nextSerial });
+                        }
+                    } else {
+                        const nextSerial = String(parseInt(cardData.serial) + 1).padStart(3, '0');
+                        setCardData({ ...cardData, serial: nextSerial });
+                    }
+                }
+                setManualStyle('');
+                setManualColor('');
+            };
+
+            const addSectionBar = (deliveryText, fabric, manualFabricText = null) => {
+                const newPages = JSON.parse(JSON.stringify(pages));
+                const targetPageIdx = newPages.length - 1;
+                
+                // Check if we can add a section
+                if (newPages[targetPageIdx].sections.length >= MAX_SECTIONS_PER_PAGE) {
+                    // Create new page with this section
+                    newPages.push({
+                        sections: [
+                            { deliveryText, fabric, manualFabricText, swatches: [] }
+                        ]
+                    });
+                } else {
+                    // Add section to current page
+                    newPages[targetPageIdx].sections.push({
+                        deliveryText,
+                        fabric,
+                        manualFabricText,
+                        swatches: []
+                    });
+                }
+                
+                setPages(newPages);
+            };
+
+            const handleAddBarAfter = (globalSwatchIndex) => {
+                setAddBarAfterIndex(globalSwatchIndex);
+                setShowSectionModal(true);
+            };
+
+            const handleSectionModalSave = (deliveryText, fabric, manualFabricText = null) => {
+                if (addBarAfterIndex !== null) {
+                    // Find which page/section this swatch is in
+                    let count = 0;
+                    let found = false;
+                    const newPages = JSON.parse(JSON.stringify(pages));
+                    
+                    for (let pIdx = 0; pIdx < newPages.length && !found; pIdx++) {
+                        for (let sIdx = 0; sIdx < newPages[pIdx].sections.length && !found; sIdx++) {
+                            const section = newPages[pIdx].sections[sIdx];
+                            for (let swIdx = 0; swIdx < section.swatches.length && !found; swIdx++) {
+                                if (count === addBarAfterIndex) {
+                                    // Found the swatch, add bar after this section
+                                    // Move swatches after this one to new section
+                                    const swatchesAfter = section.swatches.slice(swIdx + 1);
+                                    section.swatches = section.swatches.slice(0, swIdx + 1);
+                                    
+                                    // Check if we can add section to this page
+                                    if (newPages[pIdx].sections.length < MAX_SECTIONS_PER_PAGE) {
+                                        // Insert new section after current
+                                        newPages[pIdx].sections.splice(sIdx + 1, 0, {
+                                            deliveryText,
+                                            fabric,
+                                            manualFabricText,
+                                            swatches: swatchesAfter
+                                        });
+                                    } else {
+                                        // Need to create new page
+                                        // Move remaining sections to new page
+                                        const sectionsToMove = newPages[pIdx].sections.slice(sIdx + 1);
+                                        newPages[pIdx].sections = newPages[pIdx].sections.slice(0, sIdx + 1);
+                                        
+                                        newPages.splice(pIdx + 1, 0, {
+                                            sections: [
+                                                { deliveryText, fabric, manualFabricText, swatches: swatchesAfter },
+                                                ...sectionsToMove
+                                            ]
+                                        });
+                                    }
+                                    found = true;
+                                }
+                                count++;
+                            }
+                        }
+                    }
+                    
+                    setPages(newPages);
+                    setAddBarAfterIndex(null);
+                }
+            };
+
+            // Flatten all swatches for the builder list
+            const getAllSwatches = () => {
+                const swatches = [];
+                pages.forEach((page, pIdx) => {
+                    page.sections.forEach((section, sIdx) => {
+                        section.swatches.forEach((swatch, swIdx) => {
+                            swatches.push({
+                                ...swatch,
+                                pageIdx: pIdx,
+                                sectionIdx: sIdx,
+                                swatchIdx: swIdx,
+                                globalIdx: swatches.length,
+                            });
+                        });
+                    });
+                });
+                return swatches;
+            };
+
+            const updateSwatch = (globalIdx, data) => {
+                const allSwatches = getAllSwatches();
+                const swatch = allSwatches[globalIdx];
+                if (!swatch) return;
+                
+                const newPages = [...pages];
+                newPages[swatch.pageIdx].sections[swatch.sectionIdx].swatches[swatch.swatchIdx] = {
+                    ...data,
+                    pageIdx: undefined,
+                    sectionIdx: undefined,
+                    swatchIdx: undefined,
+                    globalIdx: undefined,
+                };
+                setPages(newPages);
+            };
+
+            const removeSwatch = (globalIdx) => {
+                const allSwatches = getAllSwatches();
+                const swatch = allSwatches[globalIdx];
+                if (!swatch) return;
+                
+                const newPages = [...pages];
+                newPages[swatch.pageIdx].sections[swatch.sectionIdx].swatches.splice(swatch.swatchIdx, 1);
+                
+                // Clean up empty sections (except first section of first page)
+                newPages.forEach((page, pIdx) => {
+                    page.sections = page.sections.filter((section, sIdx) => {
+                        if (pIdx === 0 && sIdx === 0) return true;
+                        return section.swatches.length > 0;
+                    });
+                });
+                
+                // Clean up empty pages (except first)
+                const filteredPages = newPages.filter((page, idx) => {
+                    if (idx === 0) return true;
+                    return page.sections.some(s => s.swatches.length > 0);
+                });
+                
+                setPages(filteredPages.length > 0 ? filteredPages : [{
+                    sections: [{ deliveryText: cardData.deliveryText, fabric: cardData.fabric, swatches: [] }]
+                }]);
+            };
+
+            const clearAll = () => {
+                setPages([{
+                    sections: [{ deliveryText: cardData.deliveryText, fabric: cardData.fabric, swatches: [] }]
+                }]);
+                setCustomLogos({ customer: null, brand: null });
+            };
+
+            // ============================================
+            // EXPORT FUNCTIONS
+            // ============================================
+            
+            // Export to PDF
+            const exportToPDF = () => {
+                const printWindow = window.open('', '_blank');
+                if (!printWindow) {
+                    alert('Please allow popups to export PDF');
+                    return;
+                }
+                
+                const customerCode = cardData.customCustomer || cardData.customer;
+                const brandCode = cardData.customBrand || cardData.brand;
+                const customerLogoUrl = customLogos.customer || CUSTOMER_LOGOS[customerCode];
+                const brandLogoUrl = customLogos.brand || BRAND_LOGOS[brandCode];
+                const customerInfo = getByCode(CUSTOMERS, customerCode);
+                const brandInfo = getByCode(BRANDS, brandCode);
+                const customerDisplayName = cardData.customCustomerName || customerInfo?.name || customerCode;
+                const brandDisplayName = cardData.customBrandName || brandInfo?.name || brandCode;
+                
+                let html = '<!DOCTYPE html><html><head>';
+                html += '<title>Swatch Card - ' + (cardData.poRef || 'Export') + '</title>';
+                html += '<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">';
+                html += '<style>';
+                html += '* { margin: 0; padding: 0; box-sizing: border-box; }';
+                html += 'body { font-family: Montserrat, sans-serif; background: white; }';
+                html += '@media print { @page { margin: 0.5in; size: letter; } .page-break { page-break-before: always; } }';
+                html += '.card { background: white; margin-bottom: 20px; border: 1px solid #e2e8f0; }';
+                html += '.card-header { padding: 12px 20px 8px 20px; }';
+                html += '.top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }';
+                html += '.po-ref { font-size: 11px; font-weight: 700; color: #dc2626; }';
+                html += '.brand-row { display: flex; justify-content: center; padding: 8px 0; }';
+                html += '.brand-logo, .customer-logo { max-height: 60px; max-width: 200px; object-fit: contain; }';
+                html += '.customer-logo { max-height: 45px; max-width: 150px; }';
+                html += '.section-bar { background: #1e3a5f; color: white; text-align: center; padding: 12px; font-size: 15px; font-weight: 700; letter-spacing: 2px; }';
+                html += '.fabric-label { text-align: center; padding: 10px; font-size: 12px; font-weight: 600; font-style: italic; border-bottom: 1px solid #e2e8f0; }';
+                html += '.swatch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px; }';
+                html += '.swatch { text-align: center; }';
+                html += '.style-num { display: inline-block; padding: 4px 8px; border: 2px solid #0f172a; font-family: monospace; font-size: 10px; font-weight: 700; margin-bottom: 6px; }';
+                html += '.swatch-img { width: 100%; aspect-ratio: 1; background: #f1f5f9; border: 1px solid #e2e8f0; margin-bottom: 6px; object-fit: cover; }';
+                html += '.color-name { font-size: 11px; font-weight: 600; text-transform: uppercase; color: #475569; }';
+                html += '.card-footer { background: #f1f5f9; padding: 10px; text-align: center; font-size: 9px; color: #64748b; }';
+                html += '</style></head><body>';
+                
+                pages.forEach((page, pIdx) => {
+                    if (pIdx > 0) html += '<div class="page-break"></div>';
+                    
+                    html += '<div class="card"><div class="card-header">';
+                    if (cardData.poRef) {
+                        html += '<div class="po-ref" style="margin-bottom:8px;">PO REF#: ' + cardData.poRef + '</div>';
+                    }
+                    html += '<div style="display:flex;justify-content:space-between;align-items:center;">';
+                    if (brandLogoUrl) {
+                        html += '<img src="' + brandLogoUrl + '" class="brand-logo" />';
+                    } else if (brandDisplayName) {
+                        html += '<span style="font-size:24px;font-weight:700;">' + brandDisplayName + '</span>';
+                    } else {
+                        html += '<div></div>';
+                    }
+                    if (customerLogoUrl) {
+                        html += '<img src="' + customerLogoUrl + '" class="customer-logo" />';
+                    } else if (customerDisplayName) {
+                        html += '<span>' + customerDisplayName + '</span>';
+                    }
+                    html += '</div></div>';
+                    
+                    page.sections.forEach((section) => {
+                        const fabricInfo = getByCode(FABRICS, section.fabric);
+                        const fabricDisplay = section.manualFabricText || (fabricInfo ? fabricInfo.name : '');
+                        
+                        html += '<div class="section-bar">' + section.deliveryText + '</div>';
+                        html += '<div class="fabric-label">' + fabricDisplay + '</div>';
+                        html += '<div class="swatch-grid">';
+                        
+                        section.swatches.forEach(s => {
+                            const imgUrl = s.customImage || s.s3ImageUrl;
+                            html += '<div class="swatch">';
+                            html += '<div class="style-num">' + s.styleNumber + '</div>';
+                            if (imgUrl) {
+                                html += '<img src="' + imgUrl + '" class="swatch-img" />';
+                            } else {
+                                html += '<div class="swatch-img"></div>';
+                            }
+                            html += '<div class="color-name">' + (s.colorName || 'COLOR NAME') + '</div>';
+                            html += '</div>';
+                        });
+                        
+                        html += '</div>';
+                    });
+                    
+                    html += '<div class="card-footer">320 West 37th Street, 3rd floor, New York, NY 10018 | Tel 212-697-1660</div>';
+                    html += '</div>';
+                });
+                
+                html += '</body></html>';
+                
+                printWindow.document.write(html);
+                printWindow.document.close();
+                
+                setTimeout(() => { printWindow.print(); }, 500);
+            };
+
+            // Export to Excel with embedded images (like app.py)
+            const exportToExcel = async () => {
+                if (totalSwatches === 0) {
+                    alert('No swatches to export');
+                    return;
+                }
+
+                if (isExporting) return; // Prevent double-click
+                setIsExporting(true);
+
+                try {
+                    const brandCode = cardData.customBrand || cardData.brand;
+                    const brandInfo = getByCode(BRANDS, brandCode);
+                    const customerInfo = getByCode(CUSTOMERS, cardData.customer);
+                    const brandDisplayName = cardData.customBrandName || (brandInfo ? brandInfo.name : brandCode);
+                    const customerDisplayName = customerInfo ? customerInfo.name : cardData.customer;
+                    const timestamp = new Date().toISOString().split('T')[0];
+                    const filename = 'SwatchCard_' + (cardData.poRef || 'Export') + '_' + timestamp + '.xlsx';
+
+                    // Create workbook
+                    const workbook = new ExcelJS.Workbook();
+                    workbook.creator = 'Swatch Card Builder';
+                    workbook.created = new Date();
+                    
+                    const worksheet = workbook.addWorksheet('Swatch Card');
+                    
+                    // Define columns matching app.py style
+                    worksheet.columns = [
+                        { header: 'Image', key: 'image', width: 20 },
+                        { header: 'Style #', key: 'style', width: 22 },
+                        { header: 'Brand', key: 'brand', width: 20 },
+                        { header: 'Fit', key: 'fit', width: 12 },
+                        { header: 'Fabric Code', key: 'fabricCode', width: 12 },
+                        { header: 'Fabrication', key: 'fabrication', width: 35 },
+                        { header: 'Color Name', key: 'colorName', width: 18 },
+                        { header: 'Delivery', key: 'delivery', width: 18 },
+                        { header: 'PO Ref', key: 'poRef', width: 12 },
+                    ];
+
+                    // Style header row
+                    const headerRow = worksheet.getRow(1);
+                    headerRow.height = 25;
+                    headerRow.eachCell((cell) => {
+                        cell.fill = {
+                            type: 'pattern',
+                            pattern: 'solid',
+                            fgColor: { argb: 'FF1E3A5F' }
+                        };
+                        cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+                        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+                        cell.border = {
+                            top: { style: 'thin' },
+                            left: { style: 'thin' },
+                            bottom: { style: 'thin' },
+                            right: { style: 'thin' }
+                        };
+                    });
+
+                    // Freeze header row
+                    worksheet.views = [{ state: 'frozen', ySplit: 1 }];
+
+                    // Collect all swatches with section info
+                    const allData = [];
+                    pages.forEach((page) => {
+                        page.sections.forEach((section) => {
+                            const fabricCode = cardData.customFabric || section.fabric || cardData.fabric;
+                            const fabricInfo = getByCode(FABRICS, fabricCode);
+                            const fabricDisplay = section.manualFabricText || cardData.customFabricName || (fabricInfo ? fabricInfo.name : fabricCode);
+                            
+                            section.swatches.forEach((swatch) => {
+                                // Parse style number to extract fit code
+                                const styleNum = swatch.styleNumber || '';
+                                let fitCode = '';
+                                if (styleNum.length >= 11) {
+                                    fitCode = styleNum.substring(9, 11); // positions 10-11 (0-indexed: 9-10)
+                                }
+                                const fitInfo = getByCode(FITS, fitCode);
+                                const fitDisplay = fitInfo ? fitInfo.shortName : fitCode;
+                                
+                                allData.push({
+                                    styleNumber: swatch.styleNumber,
+                                    brand: brandDisplayName,
+                                    fit: fitDisplay,
+                                    fabricCode: fabricCode,
+                                    fabrication: fabricDisplay,
+                                    colorName: swatch.colorName || '',
+                                    delivery: section.deliveryText,
+                                    poRef: cardData.poRef || '',
+                                    imageUrl: swatch.customImage || swatch.s3ImageUrl,
+                                });
+                            });
+                        });
+                    });
+
+                    // Function to fetch image as base64
+                    const fetchImageAsBase64 = async (url) => {
+                        if (!url) return null;
+                        try {
+                            const response = await fetch(url);
+                            if (!response.ok) return null;
+                            const blob = await response.blob();
+                            return new Promise((resolve) => {
+                                const reader = new FileReader();
+                                reader.onloadend = () => resolve(reader.result.split(',')[1]);
+                                reader.onerror = () => resolve(null);
+                                reader.readAsDataURL(blob);
+                            });
+                        } catch (e) {
+                            return null;
+                        }
+                    };
+
+                    // Add data rows with images
+                    for (let i = 0; i < allData.length; i++) {
+                        const item = allData[i];
+                        const rowNum = i + 2; // Row 1 is header
+                        const isEven = (i % 2 === 1);
+                        
+                        const row = worksheet.addRow({
+                            image: '',
+                            style: item.styleNumber,
+                            brand: item.brand,
+                            fit: item.fit,
+                            fabricCode: item.fabricCode,
+                            fabrication: item.fabrication,
+                            colorName: item.colorName,
+                            delivery: item.delivery,
+                            poRef: item.poRef,
+                        });
+
+                        // Set row height for image
+                        row.height = 112;
+
+                        // Style data cells
+                        row.eachCell((cell, colNumber) => {
+                            cell.fill = {
+                                type: 'pattern',
+                                pattern: 'solid',
+                                fgColor: { argb: isEven ? 'FFF0F4F8' : 'FFFFFFFF' }
+                            };
+                            cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                            cell.border = {
+                                top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                                left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                                bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                                right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+                            };
+                            
+                            // Style number column - bold monospace
+                            if (colNumber === 2) {
+                                cell.font = { bold: true, name: 'Consolas', size: 11 };
+                            }
+                            // PO Ref column - red bold
+                            if (colNumber === 9) {
+                                cell.font = { bold: true, color: { argb: 'FFDC2626' } };
+                            }
+                        });
+
+                        // Try to embed image
+                        if (item.imageUrl) {
+                            try {
+                                const base64 = await fetchImageAsBase64(item.imageUrl);
+                                if (base64) {
+                                    const imageId = workbook.addImage({
+                                        base64: base64,
+                                        extension: 'jpeg',
+                                    });
+                                    
+                                    worksheet.addImage(imageId, {
+                                        tl: { col: 0.1, row: rowNum - 0.9 },
+                                        ext: { width: 100, height: 100 }
+                                    });
+                                } else {
+                                    worksheet.getCell(rowNum, 1).value = 'No Image';
+                                }
+                            } catch (e) {
+                                worksheet.getCell(rowNum, 1).value = 'Error';
+                            }
+                        } else {
+                            worksheet.getCell(rowNum, 1).value = 'No Image';
+                        }
+                    }
+
+                    // Add footer info
+                    const footerRow = worksheet.addRow([]);
+                    const footerRow2 = worksheet.addRow(['', '320 West 37th Street, 3rd floor, New York, NY 10018 | Tel 212-697-1660']);
+                    footerRow2.getCell(2).font = { size: 9, color: { argb: 'FF666666' } };
+
+                    // Generate and download
+                    const buffer = await workbook.xlsx.writeBuffer();
+                    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+
+                } catch (error) {
+                    console.error('Excel export error:', error);
+                    alert('Error generating Excel file: ' + error.message);
+                } finally {
+                    setIsExporting(false);
+                }
+            };
+
+            const canProceed = () => {
+                switch (step) {
+                    case 1: return true; // PO Ref is now optional
+                    case 2: return true; // Delivery always has default
+                    case 3: return cardData.customer.length > 0 || cardData.customCustomer.length > 0;
+                    case 4: return cardData.brand.length > 0 || cardData.customBrand.length > 0;
+                    case 5: return cardData.fabric.length > 0 || cardData.customFabric.length > 0;
+                    default: return true;
+                }
+            };
+
+            const fabricInfo = getByCode(FABRICS, cardData.fabric);
+            const allSwatches = getAllSwatches();
+            const totalSwatches = getTotalSwatches();
+            const currentPageCount = getCurrentPageSwatchCount(getCurrentPage());
+
+            // ============================================
+            // STYLES
+            // ============================================
+            const styles = {
+                app: { minHeight: '100vh', display: 'flex', flexDirection: 'column' },
+                header: {
+                    background: 'linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%)',
+                    color: 'white',
+                    padding: '16px 24px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+                },
+                title: { fontSize: '20px', fontWeight: 700, fontFamily: 'Montserrat, sans-serif' },
+                subtitle: { fontSize: '12px', opacity: 0.8, marginTop: '2px' },
+                headerBtns: { display: 'flex', gap: '8px' },
+                btn: (variant) => ({
+                    padding: '8px 16px',
+                    border: 'none',
+                    borderRadius: '6px',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    transition: 'all 0.2s',
+                    background: variant === 'primary' ? '#0f172a' : variant === 'red' ? '#dc2626' : variant === 'orange' ? '#f59e0b' : variant === 'green' ? '#059669' : '#e2e8f0',
+                    color: variant === 'primary' || variant === 'red' || variant === 'orange' || variant === 'green' ? 'white' : '#475569',
+                }),
+                main: { display: 'flex', flex: 1, overflow: 'hidden' },
+                builderPanel: {
+                    width: '420px',
+                    background: 'white',
+                    borderRight: '1px solid #e2e8f0',
+                    padding: '20px',
+                    overflowY: 'auto',
+                },
+                previewPanel: {
+                    flex: 1,
+                    padding: '24px',
+                    overflowY: 'auto',
+                    background: '#f1f5f9',
+                },
+                stepsNav: { display: 'flex', gap: '4px', marginBottom: '20px' },
+                stepItem: (isActive, isCompleted) => ({
+                    flex: 1,
+                    textAlign: 'center',
+                    padding: '8px 4px',
+                    borderRadius: '6px',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s',
+                    background: isActive ? '#0f172a' : isCompleted ? '#e2e8f0' : '#f1f5f9',
+                    color: isActive ? 'white' : '#475569',
+                }),
+                stepNum: { fontSize: '11px', fontWeight: 700 },
+                stepName: { fontSize: '8px', opacity: 0.8 },
+                sectionTitle: {
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '1px',
+                    color: '#94a3b8',
+                    marginBottom: '8px',
+                },
+                sectionLabel: {
+                    fontSize: '14px',
+                    fontWeight: 600,
+                    marginBottom: '10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                },
+                badge: {
+                    padding: '3px 8px',
+                    background: '#0f172a',
+                    color: 'white',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    borderRadius: '4px',
+                },
+                input: {
+                    width: '100%',
+                    padding: '10px 14px',
+                    border: '2px solid #e2e8f0',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none',
+                    transition: 'all 0.2s',
+                },
+                hint: { fontSize: '12px', color: '#94a3b8', marginTop: '8px' },
+                btnRow: { display: 'flex', gap: '10px', marginTop: '20px' },
+                swatchBuilder: {
+                    background: '#f8fafc',
+                    border: '2px dashed #cbd5e1',
+                    borderRadius: '8px',
+                    padding: '14px',
+                },
+                toggleRow: {
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    marginBottom: '12px',
+                    fontSize: '13px',
+                    color: '#64748b',
+                },
+                toggle: (isActive) => ({
+                    width: '40px',
+                    height: '22px',
+                    background: isActive ? '#0f172a' : '#cbd5e1',
+                    borderRadius: '11px',
+                    cursor: 'pointer',
+                    position: 'relative',
+                    transition: 'background 0.2s',
+                }),
+                toggleKnob: (isActive) => ({
+                    position: 'absolute',
+                    top: '2px',
+                    left: isActive ? '20px' : '2px',
+                    width: '18px',
+                    height: '18px',
+                    background: 'white',
+                    borderRadius: '50%',
+                    transition: 'left 0.2s',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                }),
+                stylePreview: {
+                    background: '#0f172a',
+                    color: 'white',
+                    textAlign: 'center',
+                    padding: '10px',
+                    borderRadius: '6px',
+                    fontFamily: 'Monaco, Consolas, monospace',
+                    fontSize: '13px',
+                    marginBottom: '12px',
+                },
+                gridRow: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' },
+                fieldLabel: { fontSize: '10px', fontWeight: 600, color: '#64748b', marginBottom: '4px' },
+                s3Info: {
+                    marginTop: '8px',
+                    padding: '6px 10px',
+                    background: '#ecfdf5',
+                    border: '1px solid #10b981',
+                    borderRadius: '6px',
+                    fontSize: '10px',
+                    color: '#047857',
+                },
+                statsBar: {
+                    display: 'flex',
+                    gap: '10px',
+                    padding: '10px',
+                    background: '#f1f5f9',
+                    borderRadius: '6px',
+                    marginBottom: '16px',
+                    fontSize: '11px',
+                },
+                stat: {
+                    flex: 1,
+                    textAlign: 'center',
+                    padding: '6px',
+                    background: 'white',
+                    borderRadius: '4px',
+                },
+                statNum: { fontSize: '16px', fontWeight: 700, color: '#0f172a' },
+                statLabel: { fontSize: '9px', color: '#64748b', marginTop: '2px' },
+                exportBtn: {
+                    width: '100%',
+                    maxWidth: '700px',
+                    margin: '20px auto 0',
+                    padding: '14px',
+                    background: '#dc2626',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '10px',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                },
+            };
+
+            return (
+                <div style={styles.app}>
+                    {/* Header */}
+                    <header style={styles.header}>
+                        <div>
+                            <h1 style={styles.title}>Swatch Card Builder</h1>
+                            <p style={styles.subtitle}>Create professional fabric swatch cards</p>
+                        </div>
+                        <div style={styles.headerBtns}>
+                            <button style={styles.btn('secondary')} onClick={clearAll}>Clear All</button>
+                            <button style={{ ...styles.btn('primary'), marginRight: '8px' }} onClick={exportToPDF}>
+                                📄 Export PDF
+                            </button>
+                            <button style={{ ...styles.btn('green'), opacity: isExporting ? 0.7 : 1 }} onClick={exportToExcel} disabled={isExporting}>
+                                {isExporting ? '⏳ Generating...' : '📊 Export Excel'}
+                            </button>
+                        </div>
+                    </header>
+
+                    <div style={styles.main}>
+                        {/* Builder Panel */}
+                        <div style={styles.builderPanel}>
+                            {/* Stats Bar */}
+                            <div style={styles.statsBar}>
+                                <div style={styles.stat}>
+                                    <div style={styles.statNum}>{totalSwatches}</div>
+                                    <div style={styles.statLabel}>Total Swatches</div>
+                                </div>
+                                <div style={styles.stat}>
+                                    <div style={styles.statNum}>{pages.length}</div>
+                                    <div style={styles.statLabel}>Pages</div>
+                                </div>
+                                <div style={{
+                                    ...styles.stat,
+                                    background: (MAX_SWATCHES_PER_PAGE - currentPageCount) <= 2 ? '#fef3c7' : 'white',
+                                    border: (MAX_SWATCHES_PER_PAGE - currentPageCount) === 0 ? '2px solid #f59e0b' : 'none',
+                                }}>
+                                    <div style={{
+                                        ...styles.statNum,
+                                        color: (MAX_SWATCHES_PER_PAGE - currentPageCount) === 0 ? '#dc2626' : '#0f172a'
+                                    }}>
+                                        {MAX_SWATCHES_PER_PAGE - currentPageCount}
+                                    </div>
+                                    <div style={styles.statLabel}>
+                                        {(MAX_SWATCHES_PER_PAGE - currentPageCount) === 0 ? '⚠️ Page Full!' : `Spots Left (Pg ${pages.length})`}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Steps Nav */}
+                            <div style={styles.stepsNav}>
+                                {[
+                                    { n: 1, t: 'PO Ref' }, 
+                                    { n: 2, t: 'Delivery' },
+                                    { n: 3, t: 'Customer' }, 
+                                    { n: 4, t: 'Brand' }, 
+                                    { n: 5, t: 'Fabric' }, 
+                                    { n: 6, t: 'Swatches' }
+                                ].map(s => (
+                                    <div
+                                        key={s.n}
+                                        style={styles.stepItem(step === s.n, step > s.n)}
+                                        onClick={() => setStep(s.n)}
+                                    >
+                                        <div style={styles.stepNum}>{s.n}</div>
+                                        <div style={styles.stepName}>{s.t}</div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Step 1: PO Reference */}
+                            {step === 1 && (
+                                <div>
+                                    <div style={styles.sectionTitle}>Step 1 of 6</div>
+                                    <div style={styles.sectionLabel}>
+                                        <span style={styles.badge}>PO REF#</span>
+                                        Enter Purchase Order Reference
+                                    </div>
+                                    <input
+                                        type="text"
+                                        style={styles.input}
+                                        placeholder="e.g., TF26013"
+                                        value={cardData.poRef}
+                                        onChange={(e) => setCardData({ ...cardData, poRef: e.target.value.toUpperCase() })}
+                                    />
+                                    <p style={styles.hint}>Optional - This will appear in the top left corner</p>
+                                    <button
+                                        style={{ ...styles.btn('primary'), width: '100%', marginTop: '20px', padding: '12px', opacity: canProceed() ? 1 : 0.5 }}
+                                        onClick={() => setStep(2)}
+                                        disabled={!canProceed()}
+                                    >
+                                        Continue →
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* Step 2: Delivery Date */}
+                            {step === 2 && (
+                                <div>
+                                    <div style={styles.sectionTitle}>Step 2 of 6</div>
+                                    <div style={styles.sectionLabel}>
+                                        <span style={styles.badge}>DEL</span>
+                                        Set Delivery Date
+                                    </div>
+                                    <DeliveryDatePicker
+                                        value={cardData.deliveryText}
+                                        onChange={(text) => setCardData({ ...cardData, deliveryText: text })}
+                                    />
+                                    <div style={styles.btnRow}>
+                                        <button style={styles.btn('secondary')} onClick={() => setStep(1)}>← Back</button>
+                                        <button
+                                            style={{ ...styles.btn('primary'), flex: 1 }}
+                                            onClick={() => setStep(3)}
+                                        >
+                                            Continue →
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Step 3: Customer */}
+                            {step === 3 && (
+                                <div>
+                                    <div style={styles.sectionTitle}>Step 3 of 6</div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <div style={styles.sectionLabel}>
+                                            <span style={styles.badge}>1-2</span>
+                                            Select Customer
+                                        </div>
+                                        <span 
+                                            style={{ fontSize: '11px', color: '#64748b', cursor: 'pointer', textDecoration: 'underline' }}
+                                            onClick={() => {
+                                                if (useCustomCustomer) {
+                                                    setUseCustomCustomer(false);
+                                                    setCardData({ ...cardData, customCustomer: '', customCustomerName: '' });
+                                                } else {
+                                                    setUseCustomCustomer(true);
+                                                    setCardData({ ...cardData, customCustomer: '', customer: '' });
+                                                }
+                                            }}
+                                        >
+                                            {useCustomCustomer ? 'Use Dropdown' : 'Custom Entry'}
+                                        </span>
+                                    </div>
+                                    
+                                    {useCustomCustomer ? (
+                                        <div>
+                                            <div style={{ marginBottom: '4px', fontSize: '11px', fontWeight: 600, color: '#475569' }}>Customer Code (for style #)</div>
+                                            <input
+                                                type="text"
+                                                style={{ ...styles.input, marginBottom: '12px', fontSize: '14px', padding: '10px 14px', fontFamily: 'Monaco, Consolas, monospace', letterSpacing: '2px' }}
+                                                placeholder="e.g., DS, HP, BK"
+                                                value={cardData.customCustomer}
+                                                onChange={(e) => setCardData({ ...cardData, customCustomer: e.target.value.toUpperCase().slice(0, 2) })}
+                                                maxLength={2}
+                                            />
+                                            <div style={{ marginBottom: '4px', fontSize: '11px', fontWeight: 600, color: '#475569' }}>Customer Name (for display)</div>
+                                            <input
+                                                type="text"
+                                                style={{ ...styles.input, fontSize: '14px', padding: '10px 14px' }}
+                                                placeholder="e.g., David's Store, Half Price"
+                                                value={cardData.customCustomerName || ''}
+                                                onChange={(e) => setCardData({ ...cardData, customCustomerName: e.target.value })}
+                                            />
+                                            <p style={{ fontSize: '11px', color: '#64748b', marginTop: '8px' }}>
+                                                Style # will start with: <strong style={{ fontFamily: 'Monaco, Consolas, monospace', color: '#0f172a' }}>{cardData.customCustomer || '__'}</strong> | Upload logo below
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <SearchableSelect
+                                            options={CUSTOMERS}
+                                            value={cardData.customer}
+                                            onChange={(c) => handleCardDataChange({ ...cardData, customer: c })}
+                                            placeholder="Search or select customer..."
+                                        />
+                                    )}
+                                    
+                                    {(cardData.customer || cardData.customCustomer || useCustomCustomer) && (
+                                        <div style={{ marginTop: '12px', padding: '12px', background: '#f8fafc', borderRadius: '8px', textAlign: 'center' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                                                <CustomerLogo 
+                                                    customer={cardData.customCustomer || cardData.customer}
+                                                    customLogo={customLogos.customer}
+                                                    onUpload={handleLogoUpload}
+                                                    editable={true}
+                                                />
+                                            </div>
+                                            <p style={{ fontSize: '11px', color: '#64748b', marginTop: '8px' }}>
+                                                {customLogos.customer ? '✓ Custom logo uploaded - ' : ''}
+                                                Click logo to upload custom image
+                                            </p>
+                                            {customLogos.customer && (
+                                                <button 
+                                                    onClick={() => setCustomLogos(prev => ({ ...prev, customer: null }))}
+                                                    style={{ 
+                                                        marginTop: '6px', 
+                                                        padding: '4px 10px', 
+                                                        fontSize: '10px', 
+                                                        background: '#fee2e2', 
+                                                        color: '#dc2626', 
+                                                        border: 'none', 
+                                                        borderRadius: '4px',
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    Remove Custom Logo
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+                                    <div style={styles.btnRow}>
+                                        <button style={styles.btn('secondary')} onClick={() => setStep(2)}>← Back</button>
+                                        <button
+                                            style={{ ...styles.btn('primary'), flex: 1, opacity: canProceed() ? 1 : 0.5 }}
+                                            onClick={() => setStep(4)}
+                                            disabled={!canProceed()}
+                                        >
+                                            Continue →
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Step 4: Brand */}
+                            {step === 4 && (
+                                <div>
+                                    <div style={styles.sectionTitle}>Step 4 of 6</div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <div style={styles.sectionLabel}>
+                                            <span style={styles.badge}>3-4</span>
+                                            Select Brand
+                                        </div>
+                                        <span 
+                                            style={{ fontSize: '11px', color: '#64748b', cursor: 'pointer', textDecoration: 'underline' }}
+                                            onClick={() => {
+                                                if (useCustomBrand) {
+                                                    setUseCustomBrand(false);
+                                                    setCardData({ ...cardData, customBrand: '', customBrandName: '' });
+                                                } else {
+                                                    setUseCustomBrand(true);
+                                                    setCardData({ ...cardData, customBrand: '', brand: '' });
+                                                }
+                                            }}
+                                        >
+                                            {useCustomBrand ? 'Use Dropdown' : 'Custom Entry'}
+                                        </span>
+                                    </div>
+                                    
+                                    {useCustomBrand ? (
+                                        <div>
+                                            <div style={{ marginBottom: '4px', fontSize: '11px', fontWeight: 600, color: '#475569' }}>Brand Code (for style #)</div>
+                                            <input
+                                                type="text"
+                                                style={{ ...styles.input, marginBottom: '12px', fontSize: '14px', padding: '10px 14px', fontFamily: 'Monaco, Consolas, monospace', letterSpacing: '2px' }}
+                                                placeholder="e.g., NA, DK, VC"
+                                                value={cardData.customBrand}
+                                                onChange={(e) => setCardData({ ...cardData, customBrand: e.target.value.toUpperCase().slice(0, 2) })}
+                                                maxLength={2}
+                                            />
+                                            <div style={{ marginBottom: '4px', fontSize: '11px', fontWeight: 600, color: '#475569' }}>Brand Name (for display)</div>
+                                            <input
+                                                type="text"
+                                                style={{ ...styles.input, fontSize: '14px', padding: '10px 14px' }}
+                                                placeholder="e.g., Nautica, DKNY"
+                                                value={cardData.customBrandName || ''}
+                                                onChange={(e) => setCardData({ ...cardData, customBrandName: e.target.value })}
+                                            />
+                                            <p style={{ fontSize: '11px', color: '#64748b', marginTop: '8px' }}>
+                                                Style # positions 3-4: <strong style={{ fontFamily: 'Monaco, Consolas, monospace', color: '#0f172a' }}>{cardData.customBrand || '__'}</strong> | Upload logo below
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <SearchableSelect
+                                            options={BRANDS}
+                                            value={cardData.brand}
+                                            onChange={(c) => handleCardDataChange({ ...cardData, brand: c })}
+                                            placeholder="Search or select brand..."
+                                        />
+                                    )}
+                                    
+                                    {(cardData.brand || cardData.customBrand || useCustomBrand) && (
+                                        <div style={{ marginTop: '12px', padding: '12px', background: '#f8fafc', borderRadius: '8px', textAlign: 'center' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                                                <BrandLogo 
+                                                    brand={cardData.customBrand || cardData.brand}
+                                                    customLogo={customLogos.brand}
+                                                    onUpload={handleLogoUpload}
+                                                    editable={true}
+                                                />
+                                            </div>
+                                            <p style={{ fontSize: '11px', color: '#64748b', marginTop: '8px' }}>
+                                                {customLogos.brand ? '✓ Custom logo uploaded - ' : ''}
+                                                Click logo to upload custom image
+                                            </p>
+                                            {customLogos.brand && (
+                                                <button 
+                                                    onClick={() => setCustomLogos(prev => ({ ...prev, brand: null }))}
+                                                    style={{ 
+                                                        marginTop: '6px', 
+                                                        padding: '4px 10px', 
+                                                        fontSize: '10px', 
+                                                        background: '#fee2e2', 
+                                                        color: '#dc2626', 
+                                                        border: 'none', 
+                                                        borderRadius: '4px',
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    Remove Custom Logo
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+                                    <div style={styles.btnRow}>
+                                        <button style={styles.btn('secondary')} onClick={() => setStep(3)}>← Back</button>
+                                        <button
+                                            style={{ ...styles.btn('primary'), flex: 1, opacity: canProceed() ? 1 : 0.5 }}
+                                            onClick={() => setStep(5)}
+                                            disabled={!canProceed()}
+                                        >
+                                            Continue →
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Step 5: Fabric */}
+                            {step === 5 && (
+                                <div>
+                                    <div style={styles.sectionTitle}>Step 5 of 6</div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <div style={styles.sectionLabel}>
+                                            <span style={styles.badge}>5-6</span>
+                                            Select Fabric
+                                        </div>
+                                        <span 
+                                            style={{ fontSize: '11px', color: '#64748b', cursor: 'pointer', textDecoration: 'underline' }}
+                                            onClick={() => {
+                                                if (useCustomFabric) {
+                                                    setUseCustomFabric(false);
+                                                    setCardData({ ...cardData, customFabric: '', customFabricName: '' });
+                                                } else {
+                                                    setUseCustomFabric(true);
+                                                    setCardData({ ...cardData, customFabric: '', fabric: '' });
+                                                }
+                                            }}
+                                        >
+                                            {useCustomFabric ? 'Use Dropdown' : 'Custom Entry'}
+                                        </span>
+                                    </div>
+                                    
+                                    {useCustomFabric ? (
+                                        <div>
+                                            <div style={{ marginBottom: '4px', fontSize: '11px', fontWeight: 600, color: '#475569' }}>Fabric Code (for style #)</div>
+                                            <input
+                                                type="text"
+                                                style={{ ...styles.input, marginBottom: '12px', fontSize: '14px', padding: '10px 14px', fontFamily: 'Monaco, Consolas, monospace', letterSpacing: '2px' }}
+                                                placeholder="e.g., CB, TW, YD"
+                                                value={cardData.customFabric}
+                                                onChange={(e) => setCardData({ ...cardData, customFabric: e.target.value.toUpperCase().slice(0, 2) })}
+                                                maxLength={2}
+                                            />
+                                            <div style={{ marginBottom: '4px', fontSize: '11px', fontWeight: 600, color: '#475569' }}>Fabric Name (for display under bar)</div>
+                                            <input
+                                                type="text"
+                                                style={{ ...styles.input, fontSize: '14px', padding: '10px 14px' }}
+                                                placeholder="e.g., 100% Cotton, Yarn Dye 50% Microfiber..."
+                                                value={cardData.customFabricName || ''}
+                                                onChange={(e) => setCardData({ ...cardData, customFabricName: e.target.value })}
+                                            />
+                                            <p style={{ fontSize: '11px', color: '#64748b', marginTop: '8px' }}>
+                                                Style # positions 5-6: <strong style={{ fontFamily: 'Monaco, Consolas, monospace', color: '#0f172a' }}>{cardData.customFabric || '__'}</strong>
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <SearchableSelect
+                                            options={FABRICS}
+                                            value={cardData.fabric}
+                                            onChange={(c) => handleCardDataChange({ ...cardData, fabric: c })}
+                                            placeholder="Search or select fabric..."
+                                        />
+                                    )}
+                                    
+                                    {cardData.fabric && !useCustomFabric && (
+                                        <div style={{ marginTop: '12px', padding: '12px', background: '#f8fafc', borderRadius: '8px' }}>
+                                            <span style={{ ...styles.badge, background: '#e2e8f0', color: '#475569' }}>{cardData.fabric}</span>
+                                            <p style={{ marginTop: '8px', fontSize: '13px', fontWeight: 600 }}>{fabricInfo?.name}</p>
+                                        </div>
+                                    )}
+                                    <div style={styles.btnRow}>
+                                        <button style={styles.btn('secondary')} onClick={() => setStep(4)}>← Back</button>
+                                        <button
+                                            style={{ ...styles.btn('primary'), flex: 1, opacity: canProceed() ? 1 : 0.5 }}
+                                            onClick={() => setStep(6)}
+                                            disabled={!canProceed()}
+                                        >
+                                            Continue →
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Step 6: Add Swatches */}
+                            {step === 6 && (
+                                <div>
+                                    <div style={styles.sectionTitle}>Step 6 of 6</div>
+                                    <div style={styles.sectionLabel}>Add Swatches</div>
+
+                                    <div style={styles.swatchBuilder}>
+                                        <div style={styles.toggleRow}>
+                                            <div style={styles.toggle(manualMode)} onClick={() => setManualMode(!manualMode)}>
+                                                <div style={styles.toggleKnob(manualMode)} />
+                                            </div>
+                                            <span>Manual style # entry</span>
+                                        </div>
+
+                                        {manualMode ? (
+                                            <div>
+                                                <input
+                                                    type="text"
+                                                    style={{ ...styles.input, marginBottom: '8px', fontSize: '13px', padding: '8px 12px' }}
+                                                    placeholder="Enter full style # (e.g., HPDKCB001SLS)"
+                                                    value={manualStyle}
+                                                    onChange={(e) => setManualStyle(e.target.value.toUpperCase())}
+                                                />
+                                                <input
+                                                    type="text"
+                                                    style={{ ...styles.input, fontSize: '13px', padding: '8px 12px' }}
+                                                    placeholder="Color name (e.g., WHITE SOLID)"
+                                                    value={manualColor}
+                                                    onChange={(e) => setManualColor(e.target.value.toUpperCase())}
+                                                />
+                                            </div>
+                                        ) : (
+                                            <div>
+                                                <div style={styles.stylePreview}>
+                                                    {cardData.customCustomer || cardData.customer}{cardData.customBrand || cardData.brand}{cardData.customFabric || cardData.fabric}
+                                                    <span style={{ color: '#fbbf24' }}>{cardData.customSerial || cardData.serial}</span>
+                                                    {cardData.customFit || cardData.fit}
+                                                    {cardData.customPattern || cardData.pattern}
+                                                </div>
+                                                
+                                                {/* Serial Number */}
+                                                <div style={{ marginBottom: '8px' }}>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                        <div style={styles.fieldLabel}>Style # / Serial (7-9)</div>
+                                                        <span 
+                                                            style={{ fontSize: '10px', color: '#64748b', cursor: 'pointer', textDecoration: 'underline' }}
+                                                            onClick={() => {
+                                                                if (cardData.customSerial) {
+                                                                    setCardData({ ...cardData, customSerial: '' });
+                                                                } else {
+                                                                    setCardData({ ...cardData, customSerial: cardData.serial });
+                                                                }
+                                                            }}
+                                                        >
+                                                            {cardData.customSerial ? 'Use Dropdown' : 'Custom'}
+                                                        </span>
+                                                    </div>
+                                                    {cardData.customSerial !== undefined && cardData.customSerial !== '' ? (
+                                                        <input
+                                                            type="text"
+                                                            style={{ ...styles.input, fontSize: '13px', padding: '8px 12px' }}
+                                                            placeholder="Enter custom serial..."
+                                                            value={cardData.customSerial}
+                                                            onChange={(e) => setCardData({ ...cardData, customSerial: e.target.value.toUpperCase() })}
+                                                        />
+                                                    ) : (
+                                                        <SearchableSelect
+                                                            options={SERIAL_OPTIONS}
+                                                            value={cardData.serial}
+                                                            onChange={(c) => setCardData({ ...cardData, serial: c })}
+                                                            placeholder="Select serial #..."
+                                                            showPreview={true}
+                                                            brandCode={cardData.brand}
+                                                        />
+                                                    )}
+                                                </div>
+                                                
+                                                {(cardData.brand || cardData.customBrand) && BRAND_S3_FOLDERS[cardData.customBrand || cardData.brand] && !cardData.customSerial && (
+                                                    <div style={styles.s3Info}>
+                                                        📁 S3: {BRAND_S3_FOLDERS[cardData.customBrand || cardData.brand]}/{cardData.customBrand || cardData.brand}_{cardData.serial}.jpg
+                                                    </div>
+                                                )}
+                                                
+                                                <div style={{ ...styles.gridRow, marginTop: '8px' }}>
+                                                    {/* Fit Code */}
+                                                    <div>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                            <div style={styles.fieldLabel}>Fit Code (10-11)</div>
+                                                            <span 
+                                                                style={{ fontSize: '9px', color: '#64748b', cursor: 'pointer', textDecoration: 'underline' }}
+                                                                onClick={() => {
+                                                                    if (cardData.customFit) {
+                                                                        setCardData({ ...cardData, customFit: '' });
+                                                                    } else {
+                                                                        setCardData({ ...cardData, customFit: cardData.fit });
+                                                                    }
+                                                                }}
+                                                            >
+                                                                {cardData.customFit ? 'Dropdown' : 'Custom'}
+                                                            </span>
+                                                        </div>
+                                                        {cardData.customFit !== undefined && cardData.customFit !== '' ? (
+                                                            <input
+                                                                type="text"
+                                                                style={{ ...styles.input, fontSize: '12px', padding: '8px 10px' }}
+                                                                placeholder="e.g., XL"
+                                                                value={cardData.customFit}
+                                                                onChange={(e) => setCardData({ ...cardData, customFit: e.target.value.toUpperCase() })}
+                                                                maxLength={2}
+                                                            />
+                                                        ) : (
+                                                            <SearchableSelect
+                                                                options={FITS}
+                                                                value={cardData.fit}
+                                                                onChange={(c) => setCardData({ ...cardData, fit: c })}
+                                                                placeholder="Fit..."
+                                                                labelKey="shortName"
+                                                            />
+                                                        )}
+                                                    </div>
+                                                    
+                                                    {/* Pattern */}
+                                                    <div>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                            <div style={styles.fieldLabel}>Pattern (12)</div>
+                                                            <span 
+                                                                style={{ fontSize: '9px', color: '#64748b', cursor: 'pointer', textDecoration: 'underline' }}
+                                                                onClick={() => {
+                                                                    if (cardData.customPattern) {
+                                                                        setCardData({ ...cardData, customPattern: '' });
+                                                                    } else {
+                                                                        setCardData({ ...cardData, customPattern: cardData.pattern });
+                                                                    }
+                                                                }}
+                                                            >
+                                                                {cardData.customPattern ? 'Dropdown' : 'Custom'}
+                                                            </span>
+                                                        </div>
+                                                        {cardData.customPattern !== undefined && cardData.customPattern !== '' ? (
+                                                            <input
+                                                                type="text"
+                                                                style={{ ...styles.input, fontSize: '12px', padding: '8px 10px' }}
+                                                                placeholder="e.g., X"
+                                                                value={cardData.customPattern}
+                                                                onChange={(e) => setCardData({ ...cardData, customPattern: e.target.value.toUpperCase() })}
+                                                                maxLength={1}
+                                                            />
+                                                        ) : (
+                                                            <SearchableSelect
+                                                                options={PATTERNS}
+                                                                value={cardData.pattern}
+                                                                onChange={(c) => setCardData({ ...cardData, pattern: c })}
+                                                                placeholder="Pattern..."
+                                                            />
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                
+                                                {/* Color Name Input */}
+                                                <div style={{ marginTop: '12px' }}>
+                                                    <div style={styles.fieldLabel}>Color Name</div>
+                                                    <input
+                                                        type="text"
+                                                        style={{ ...styles.input, fontSize: '13px', padding: '8px 12px' }}
+                                                        placeholder="e.g., WHITE SOLID, BLUE CHECK..."
+                                                        value={manualColor}
+                                                        onChange={(e) => setManualColor(e.target.value.toUpperCase())}
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <button
+                                            style={{ ...styles.btn('primary'), width: '100%', marginTop: '12px', padding: '10px', opacity: (manualMode && !manualStyle) || isAddingSwatch ? 0.5 : 1 }}
+                                            onClick={addSwatch}
+                                            disabled={(manualMode && !manualStyle) || isAddingSwatch}
+                                        >
+                                            {isAddingSwatch ? 'Adding...' : '+ Add Swatch'}
+                                        </button>
+                                        
+                                        {canAddBarOnCurrentPage() && totalSwatches > 0 && (
+                                            <button
+                                                style={{ ...styles.btn('orange'), width: '100%', marginTop: '8px', padding: '10px' }}
+                                                onClick={() => setShowSectionModal(true)}
+                                            >
+                                                ➕ Add Section Bar
+                                            </button>
+                                        )}
+                                    </div>
+
+                                    {/* Added Swatches List */}
+                                    {allSwatches.length > 0 && (
+                                        <div style={{ marginTop: '16px' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                                                <span style={{ fontSize: '13px', fontWeight: 600 }}>Added Swatches</span>
+                                                <span style={{ fontSize: '11px', background: '#e2e8f0', padding: '2px 8px', borderRadius: '10px' }}>{allSwatches.length}</span>
+                                            </div>
+                                            {allSwatches.map((s, i) => (
+                                                <SwatchItem 
+                                                    key={i} 
+                                                    swatch={s} 
+                                                    index={i} 
+                                                    onUpdate={updateSwatch} 
+                                                    onRemove={removeSwatch}
+                                                    onAddBarAfter={handleAddBarAfter}
+                                                    canAddBar={canAddBarOnCurrentPage() && i === allSwatches.length - 1}
+                                                />
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    <button style={{ ...styles.btn('secondary'), marginTop: '16px' }} onClick={() => setStep(5)}>← Back</button>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Preview Panel */}
+                        <div id="preview-container" style={styles.previewPanel}>
+                            <div style={styles.sectionTitle}>Live Preview ({pages.length} Page{pages.length > 1 ? 's' : ''})</div>
+
+                            {pages.map((page, pIdx) => (
+                                <PageCardPreview
+                                    key={pIdx}
+                                    page={page}
+                                    pageNum={pIdx + 1}
+                                    totalPages={pages.length}
+                                    cardData={cardData}
+                                    customLogos={customLogos}
+                                    onLogoUpload={handleLogoUpload}
+                                    editable={true}
+                                />
+                            ))}
+
+                            {totalSwatches > 0 && (
+                                <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
+                                    <button style={{ ...styles.exportBtn, background: '#0f172a' }} onClick={exportToPDF}>
+                                        📄 Export PDF
+                                    </button>
+                                    <button style={{ ...styles.exportBtn, background: '#059669', opacity: isExporting ? 0.7 : 1 }} onClick={exportToExcel} disabled={isExporting}>
+                                        {isExporting ? '⏳ Generating...' : '📊 Export Excel'}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Section Bar Modal */}
+                    <SectionBarModal
+                        isOpen={showSectionModal}
+                        onClose={() => { 
+                            setShowSectionModal(false); 
+                            setAddBarAfterIndex(null); 
+                            setPendingSwatchForNewPage(null);
+                            setNewPageModalMode(false);
+                            setIsAddingSwatch(false); // Reset adding state
+                        }}
+                        onSave={newPageModalMode ? handleNewPageSave : (addBarAfterIndex !== null ? handleSectionModalSave : addSectionBar)}
+                        initialDelivery={getLastSectionDelivery()}
+                        initialFabric={getLastSectionFabric()}
+                        initialManualFabric={getLastSectionManualFabric()}
+                        isNewPage={newPageModalMode}
+                    />
+                </div>
+            );
+        }
+
+        // Render the app
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
